@@ -1,4 +1,4 @@
-import { dayDiff, formatMoney } from './data.js';
+import { addDays, dayDiff, formatMoney } from './data.js';
 import { sortQuotes } from './agent/query.js';
 
 const drawings = {
@@ -56,8 +56,8 @@ const journey = row => row.transshipments ? `환적 ${row.transshipments}회` : 
 const money = row => row.total == null ? '금액 확인' : formatMoney(row.total, row.currency);
 const desc = row => [row.carrier, row.voyage || row.service || row.id].join(' · ');
 
-function rec({ kind, symbol, label, value, note, row }) {
-  return `<button type="button" class="rec ${kind}" ${row ? `data-rec="${esc(row.id)}"` : 'disabled'}><span class="rec-icon">${icon(symbol)}</span><span class="rec-copy"><span class="rec-label">${label}</span><strong>${esc(value)}</strong><small>${esc(note)}</small></span>${row ? `<span class="rec-link">${icon('right')}</span>` : ''}</button>`;
+function rec({ kind, symbol, label, value, note }) {
+  return `<div class="rec ${kind}"><span class="rec-icon">${icon(symbol)}</span><span class="rec-label">${label}</span><strong>${esc(value)}</strong><small>${esc(note)}</small></div>`;
 }
 
 export function recommendations(result) {
@@ -66,10 +66,37 @@ export function recommendations(result) {
   let etaNote = eta ? `${eta.carrier} · ${eta.days}일` : '조회 조건에 맞는 항차 없음';
   if (etaCostDifference > 0 && costLaterDays > 0) etaNote = `${costLaterDays}일 먼저 · ${formatMoney(etaCostDifference, eta.currency)} 추가`;
   return [
-    rec({ kind: 'cost', symbol: 'coins', label: '총운임 최저', value: cost ? money(cost) : '확인 필요', note: costNote, row: cost }),
-    rec({ kind: 'eta', symbol: 'timer', label: '가장 빠른 도착', value: eta ? `${shortDay(eta.eta)} 도착` : '해당 없음', note: etaNote, row: eta }),
-    rec({ kind: 'direct', symbol: 'ship', label: '추천 직항', value: direct ? (direct.total == null ? '일정 확인' : money(direct)) : '해당 없음', note: direct ? `${direct.carrier} · ${shortDay(direct.eta)} 도착` : '조건에 맞는 직항 없음', row: direct })
+    rec({ kind: 'cost', symbol: 'coins', label: '총운임 최저', value: cost ? money(cost) : '확인 필요', note: costNote }),
+    rec({ kind: 'eta', symbol: 'timer', label: '가장 빠른 도착', value: eta ? `${shortDay(eta.eta)} 도착` : '해당 없음', note: etaNote }),
+    rec({ kind: 'direct', symbol: 'ship', label: '추천 직항', value: direct ? (direct.total == null ? '일정 확인' : money(direct)) : '해당 없음', note: direct ? `${direct.carrier} · ${shortDay(direct.eta)} 도착` : '조건에 맞는 직항 없음' })
   ].join('');
+}
+
+export function tradeoffChart(result) {
+  const rated = result.rows.filter(row => row.total != null);
+  if (!rated.length) return '<p class="plot-empty">비교할 수 있는 총운임이 없습니다.</p>';
+
+  const chronological = sortQuotes(rated, 'eta');
+  const byCost = sortQuotes(rated, 'cost');
+  const earliest = chronological[0].eta, latest = chronological.at(-1).eta;
+  const smallest = byCost[0].total, largest = byCost.at(-1).total;
+  const currency = result.spec.currency;
+  const days = dayDiff(earliest, latest), span = largest - smallest;
+  const x = date => days ? 6 + 88 * dayDiff(earliest, date) / days : 50;
+  const y = total => span ? 7 + 86 * (total - smallest) / span : 50;
+  const data = new Set([chronological[0], chronological.at(-1), byCost.at(-1), ...byCost.slice(0, 77)]);
+  const points = [...data].map(row => {
+    const text = `${desc(row)} · ${row.eta} 도착 · ${money(row)} · ${journey(row)}`;
+    return `<i class="plot-point ${row.transshipments ? 'via' : 'direct'}" style="left:${x(row.eta).toFixed(2)}%; bottom:${y(row.total).toFixed(2)}%" title="${esc(text)}"></i>`;
+  }).join('');
+  const moneyTicks = span ? [largest, smallest + Math.round(span / 2), smallest] : [smallest];
+  const dateTicks = days > 1 ? [earliest, addDays(earliest, Math.round(days / 2)), latest] : [...new Set([earliest, latest])];
+  const description = `${data.size}건의 도착일과 총운임. ${earliest}부터 ${latest}까지, ${formatMoney(smallest, currency)}부터 ${formatMoney(largest, currency)}까지.`;
+  return `<div class="plot" role="img" aria-label="${esc(description)}">
+    <div class="plot-y" aria-hidden="true">${moneyTicks.map(value => `<span style="bottom:${y(value).toFixed(2)}%">${esc(formatMoney(value, currency))}</span>`).join('')}</div>
+    <div class="plot-area" aria-hidden="true">${points}</div>
+    <div class="plot-x" aria-hidden="true">${dateTicks.map(date => `<span style="left:${x(date).toFixed(2)}%">${shortDay(date)}</span>`).join('')}</div>
+  </div><div class="plot-legend"><span><i class="direct"></i>직항</span><span><i class="via"></i>환적</span><span>${data.size === rated.length ? `${data.size}건` : `${rated.length}건 중 ${data.size}건`}</span></div>`;
 }
 
 const label = (text, symbol) => `<span class="mobile-label" aria-hidden="true">${icon(symbol)}${text}</span>`;

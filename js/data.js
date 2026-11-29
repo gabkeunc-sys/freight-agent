@@ -6,10 +6,10 @@ export const PORT_NAMES = {
 };
 export const EQUIPMENT = new Set(['20GP', '40GP', '40HC', '40RF', '45HC']);
 export const DEMO_ROUTES = [
-  { origin: 'KRPUS', destination: 'USLAX', deadline: 29, region: '미주', icon: 'coins', purpose: '비용과 납기 비교' },
-  { origin: 'KRINC', destination: 'JPTYO', deadline: 11, region: '동북아', icon: 'timer', purpose: '가까운 납기 맞추기', transit: 4, base: 490 },
-  { origin: 'KRPUS', destination: 'SGSIN', deadline: 21, region: '동남아', icon: 'ship', purpose: '직항과 환적 비교', transit: 9, base: 800 },
-  { origin: 'KRPUS', destination: 'NLRTM', deadline: 49, region: '유럽', icon: 'flag', purpose: '장거리 견적 비교', transit: 34, base: 2270 },
+  { origin: 'KRPUS', destination: 'USLAX', deadline: 29 },
+  { origin: 'KRINC', destination: 'JPTYO', deadline: 11, transit: 4, base: 490 },
+  { origin: 'KRPUS', destination: 'SGSIN', deadline: 21, transit: 9, base: 800 },
+  { origin: 'KRPUS', destination: 'NLRTM', deadline: 49, transit: 34, base: 2270 },
   { origin: 'KRPUS', destination: 'USLGB', deadline: 31, transit: 15, base: 1900 },
   { origin: 'KRPUS', destination: 'USNYC', deadline: 47, transit: 28, base: 2590 },
   { origin: 'KRINC', destination: 'VNSGN', deadline: 23, transit: 10, base: 710 },
@@ -162,7 +162,7 @@ export function makeCsv(columns, rows) {
 
 export function sampleFile(today) {
   const d = n => addDays(today, n);
-  const common = { origin: 'KRPUS', destination: 'USLAX', equipment: '40HC', currency: 'USD', scope: 'port_to_port', valid_from: d(-2), valid_to: d(17), source: '시연용 가상 견적·항차' };
+  const common = { origin: 'KRPUS', destination: 'USLAX', equipment: '40HC', currency: 'USD', scope: 'port_to_port', valid_from: d(-2), valid_to: d(17), source: '기본 데이터' };
   const spec = [
     { id: 'FD-101', carrier: 'Pacific Gate', service: 'TP1', voyage: 'PG101E', etd: d(5), eta: d(19), cutoff: d(3), transshipments: 0, base: 2270, surcharges: 285, port_fees: 145 },
     { id: 'FD-102', carrier: 'Hansea Lines', service: 'KX2', voyage: 'HS204E', etd: d(7), eta: d(25), cutoff: d(5), transshipments: 1, base: 1710, surcharges: 230, port_fees: 160 },

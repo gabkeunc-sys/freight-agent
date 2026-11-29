@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f2f4f5">
+  <meta name="theme-color" content="#20303a">
   <meta name="description" content="해상 FCL 견적과 출항 일정을 조건별로 비교하는 포워딩 실무 도구">
   <title>Freight Desk · 해상 운임·항차 비교</title>
-  <link rel="stylesheet" href="./css/app.css?v=4">
+  <link rel="stylesheet" href="./css/app.css?v=5">
   <link rel="icon" href="./assets/gapcoding-logo.png" type="image/png">
   <link rel="apple-touch-icon" href="./assets/gapcoding-logo.png">
-  <script type="module" src="./js/app.js?v=4"></script>
+  <script type="module" src="./js/app.js?v=5"></script>
 </head>
 <body>
   <a class="skip" href="#search">비교 조건으로 이동</a>
@@ -36,18 +36,12 @@
           <span data-icon="arrow" aria-hidden="true"></span>
           <div><span id="hero-dest">로스앤젤레스</span><strong id="hero-dest-code">USLAX</strong></div>
         </div>
-        <button type="button" class="source-badge" id="source-badge" data-icon="database">시연 데이터 사용 중</button>
       </div>
-    </section>
-
-    <section id="demo-routes" class="demo-routes" aria-labelledby="demo-route-title">
-      <div class="demo-heading"><span data-icon="ship"></span><h2 id="demo-route-title">시연 항로</h2><span id="demo-route-count"></span></div>
-      <div id="demo-route-options" class="demo-route-options"></div>
     </section>
 
     <div class="workspace">
       <section id="search" class="panel search-panel" aria-labelledby="search-title" tabindex="-1">
-        <div class="panel-heading"><div class="section-icon" data-icon="sliders"></div><div><h2 id="search-title">비교 조건</h2><p>출항 가능일과 도착 마감일을 지정하세요.</p></div><button type="button" class="text-btn reset-btn" id="reset" data-icon="reset">초기화</button></div>
+        <div class="panel-heading"><div class="section-icon" data-icon="sliders"></div><div><h2 id="search-title">비교 조건</h2></div><div class="search-actions"><label class="shortcut"><span class="sr-only">주요 항로</span><select id="route-shortcut"><option value="">주요 항로</option></select></label><button type="button" class="text-btn reset-btn" id="reset" aria-label="초기화" data-icon="reset">초기화</button></div></div>
         <form id="search-form">
           <div class="fields ports">
             <label for="origin"><span class="field-label" data-icon="anchor">출발항</span><select id="origin" name="origin" required></select></label>
@@ -76,23 +70,19 @@
         <p id="agent-status" class="agent-status" aria-live="polite"></p>
         <form id="agent-form">
           <label class="sr-only" for="agent-input">비교 에이전트에 요청</label>
-          <div class="ask-box"><textarea id="agent-input" rows="2" maxlength="300" placeholder="예: 도착 마감일은 그대로 두고 직항만 보여줘" required></textarea><button type="submit" class="btn primary send" aria-label="요청 실행" data-icon="send"></button></div>
+          <div class="ask-box"><textarea id="agent-input" rows="2" maxlength="300" placeholder="도착 마감일은 그대로 두고 직항만 보여줘" required></textarea><button type="submit" class="btn primary send" aria-label="요청 실행" data-icon="send"></button></div>
         </form>
-        <div class="quick" aria-label="요청 예시">
-          <button type="button" data-command="직항만 보여줘" data-icon="ship">직항만</button>
-          <button type="button" data-command="가장 빠른 항차 보여줘" data-icon="timer">도착 빠른 순</button>
-          <button type="button" data-command="전체 항차에서 총운임이 가장 낮은 편 보여줘" data-icon="coins">총운임 낮은 순</button>
-        </div>
+        <label class="shortcut command-shortcut"><span class="sr-only">빠른 명령</span><select id="agent-shortcut"><option value="">빠른 명령</option><option value="직항만 보여줘">직항만</option><option value="가장 빠른 항차 보여줘">도착 빠른 순</option><option value="전체 항차에서 총운임이 가장 낮은 편 보여줘">총운임 낮은 순</option></select></label>
         <div class="agent-answer" id="agent-answer" aria-live="polite"><span data-icon="message"></span><p>현재 비교 조건을 이어서 사용할 수 있습니다. “직항만 보여줘”를 눌러 보세요.</p></div>
         <details class="agent-steps" id="agent-steps" hidden><summary><span data-icon="list"></span> 조건 해석과 비교 과정 <span class="push" data-icon="chevron"></span></summary><ol id="trace"></ol></details>
         <div class="carry"><h3><span data-icon="sliders"></span> 이어받는 조건</h3><ul id="agent-context"></ul></div>
-        <details class="model-settings"><summary><span data-icon="cpu"></span> 기기에서 실행하는 AI 모델 <span class="push" data-icon="chevron"></span></summary><div class="model-body"><p>기본 비교와 예시 문장은 모델 다운로드 없이 실행됩니다.</p><div class="model-options"><div><strong>문장 유사도 · E5 임베딩</strong><p>CPU에서 실행 · 첫 다운로드 약 113 MB</p><button type="button" class="btn small" id="start-embed" data-icon="search">임베딩 켜기</button></div><div><strong>조건 해석 · Qwen LLM</strong><p>WebGPU 필요 · 첫 다운로드 약 0.5 GB</p><div class="model-actions"><button type="button" class="btn small" id="check-gpu" data-icon="shield">WebGPU 확인</button><button type="button" class="btn small" id="start-llm" data-icon="cpu">Qwen LLM 켜기</button></div><p id="gpu-status" aria-live="polite"></p></div></div><p id="model-status" aria-live="polite"></p></div></details>
+        <details class="model-settings"><summary><span data-icon="cpu"></span> 기기에서 실행하는 AI 모델 <span class="push" data-icon="chevron"></span></summary><div class="model-body"><p>항차 검색과 기본 자연어 조회는 모델을 받는 중에도 사용할 수 있습니다.</p><div class="model-options"><div><strong>문장 유사도 · E5 임베딩</strong><p>CPU에서 실행 · 첫 다운로드 약 113 MB</p><button type="button" class="btn small" id="start-embed" data-icon="search">임베딩 켜기</button></div><div><strong>조건 해석 · Qwen LLM</strong><p>WebGPU 필요 · 첫 다운로드 약 0.5 GB</p><div class="model-actions"><button type="button" class="btn small" id="check-gpu" data-icon="shield">WebGPU 확인</button><button type="button" class="btn small" id="start-llm" data-icon="cpu">Qwen LLM 켜기</button></div><p id="gpu-status" aria-live="polite"></p></div></div><p id="model-status" aria-live="polite"></p></div></details>
       </section>
     </div>
 
     <section id="results" aria-labelledby="results-title" tabindex="-1">
       <div class="result-heading"><div class="heading-group"><div class="section-icon" data-icon="chart"></div><div><h2 id="results-title">비교 결과 <span id="result-count" class="pill count" aria-live="polite"></span></h2><p id="result-caption"></p></div></div><button type="button" class="btn" id="export" data-icon="download">결과 CSV</button></div>
-      <div id="recommendations" class="recommendations"></div>
+      <div class="decision-workspace"><div id="recommendations" class="recommendations" aria-label="주요 비교 지표"></div><section id="tradeoff" class="tradeoff" aria-labelledby="tradeoff-title"><h3 id="tradeoff-title">총운임과 도착일</h3><div id="tradeoff-chart"></div></section></div>
       <div class="panel results-panel" id="table-panel">
         <div class="table-tools"><div><h3><span data-icon="list"></span> 항차별 견적</h3><p id="table-note"></p></div><label class="sort-label"><span class="sr-only">결과 정렬</span><span class="sort-icon" data-icon="sort"></span><select id="sort"><option value="cost">총운임 낮은 순</option><option value="eta">도착 빠른 순</option><option value="etd">출항 빠른 순</option></select></label></div>
         <div id="result-table"></div>
@@ -106,8 +96,8 @@
   <dialog id="data-dialog" aria-labelledby="data-title"><div class="modal-head"><div class="heading-group"><span class="section-icon" data-icon="database"></span><div><h2 id="data-title">비교 데이터 관리</h2><p id="active-source"></p></div></div><button type="button" class="icon-btn" data-close aria-label="닫기" data-icon="close"></button></div><div class="modal-body">
     <div class="local-note" data-icon="shield"><p>견적 CSV는 현재 브라우저에서만 읽습니다. 파일 내용은 서버로 전송하거나 새로고침 후 보관하지 않습니다.</p></div>
     <div id="drop-zone" class="drop-zone"><span data-icon="upload"></span><strong>견적·항차 CSV 열기</strong><span>파일을 끌어놓거나 선택하세요.</span><button type="button" class="btn primary small" id="pick-file" data-icon="file">CSV 선택</button><input type="file" id="csv-file" accept=".csv,text/csv" hidden></div>
-    <p id="file-message" class="file-message" aria-live="polite"></p><div class="dialog-actions"><button type="button" class="btn" id="sample-download" data-icon="download">CSV 양식 다운로드</button><button type="button" class="text-btn" id="sample-reset" data-icon="reset">시연 데이터로 돌아가기</button></div>
-    <details class="data-fields"><summary><span data-icon="info"></span> CSV 필수 항목과 금액 기준 <span class="push" data-icon="chevron"></span></summary><p>항로, 선사, 컨테이너 규격, ETD·ETA, 환적 횟수, 통화, 운임 범위, 견적 유효기간, 출처를 입력합니다. 금액에는 컨테이너 1대 기준 기본운임·할증료·항만비를 입력합니다. 비용이 없으면 0, 확인 중이면 빈칸을 사용하세요.</p><p>항만 코드는 UN/LOCODE 다섯 자리, 날짜는 YYYY-MM-DD를 사용합니다. 다운로드한 양식에 전체 열과 작성 예시가 있습니다.</p></details>
+    <p id="file-message" class="file-message" aria-live="polite"></p><div class="dialog-actions"><button type="button" class="btn" id="sample-download" data-icon="download">CSV 양식 다운로드</button><button type="button" class="text-btn" id="sample-reset" data-icon="reset">기본 데이터 불러오기</button></div>
+    <details class="data-fields"><summary><span data-icon="info"></span> CSV 필수 항목과 금액 기준 <span class="push" data-icon="chevron"></span></summary><p>항로, 선사, 컨테이너 규격, ETD·ETA, 환적 횟수, 통화, 운임 범위, 견적 유효기간, 출처를 입력합니다. 금액에는 컨테이너 1대 기준 기본운임·할증료·항만비를 입력합니다. 비용이 없으면 0, 확인 중이면 빈칸을 사용하세요.</p><p>항만 코드는 UN/LOCODE 다섯 자리, 날짜는 YYYY-MM-DD를 사용합니다. 입력 항목과 형식은 CSV 양식에서 확인할 수 있습니다.</p></details>
   </div></dialog>
   <dialog id="detail-dialog" aria-labelledby="detail-title"><div class="modal-head"><div class="heading-group"><span class="section-icon" data-icon="file"></span><div><h2 id="detail-title">견적 상세</h2><p id="detail-subtitle"></p></div></div><button type="button" class="icon-btn" data-close aria-label="닫기" data-icon="close"></button></div><div class="modal-body" id="detail-content"></div></dialog>
   <dialog id="compare-dialog" aria-labelledby="compare-title"><div class="modal-head"><div class="heading-group"><span class="section-icon" data-icon="columns"></span><div><h2 id="compare-title">선택 항차 비교</h2><p>일정과 비용 차이를 나란히 확인하세요.</p></div></div><button type="button" class="icon-btn" data-close aria-label="닫기" data-icon="close"></button></div><div class="modal-body" id="compare-content"></div></dialog>

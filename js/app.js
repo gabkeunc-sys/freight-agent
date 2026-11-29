@@ -1,7 +1,7 @@
-import { addDays, dataset, DEMO_ROUTES, demoRoute, formatMoney, fromMinor, koreaToday, makeCsv, parseQuotes, sampleFile } from './data.js?v=3';
+import { addDays, dataset, DEMO_ROUTES, demoRoute, formatMoney, fromMinor, koreaToday, makeCsv, parseQuotes, sampleFile } from './data.js?v=5';
 import { Agent, intentLabels } from './agent/agent.js?v=4';
 import { compareSailings, sortQuotes, validate } from './agent/query.js?v=3';
-import { compareCards, desc, esc, excludedList, icon, icons, iconText, quoteDetail, recommendations, resultTable, shortDay } from './ui.js?v=2';
+import { compareCards, desc, esc, excludedList, icon, icons, iconText, quoteDetail, recommendations, resultTable, shortDay, tradeoffChart } from './ui.js?v=5';
 
 const $ = id => document.getElementById(id);
 const form = $('search-form');
@@ -9,7 +9,7 @@ const fields = form.elements;
 const narrowLayout = window.matchMedia('(max-width: 740px)');
 const fieldNames = ['origin', 'destination', 'equipment', 'quantity', 'departureFrom', 'departureTo', 'arriveBy', 'currency', 'directOnly'];
 const today = koreaToday();
-const demo = dataset(parseQuotes(sampleFile(today)), '시연용 가상 견적·항차', true);
+const demo = dataset(parseQuotes(sampleFile(today)), '기본 데이터', true);
 const state = { data: demo, result: null, selected: new Set(), sort: 'cost', version: 0, fileRequest: 0 };
 const agent = new Agent(updateModels);
 let toastTimer;
@@ -76,13 +76,18 @@ function writeForm(spec) {
   state.sort = spec.sort;
   $('sort').value = spec.sort;
   updateAgentContext(spec);
-  markDemoRoute(spec);
 }
 
-function markDemoRoute(spec) {
-  for (const button of $('demo-route-options').querySelectorAll('button')) {
-    button.setAttribute('aria-pressed', String(button.dataset.origin === spec.origin && button.dataset.destination === spec.destination));
+function populateRouteShortcuts(data) {
+  const keys = new Set(data.demo ? DEMO_ROUTES.map(({ origin, destination }) => `${origin}/${destination}`) : []);
+  for (const [origin, destinations] of data.destinationsByOrigin) {
+    for (const destination of destinations.keys()) keys.add(`${origin}/${destination}`);
   }
+  const entries = [...keys].slice(0, 12).map(key => {
+    const [origin, destination] = key.split('/');
+    return new Option(`${data.origins.get(origin)} → ${data.destinations.get(destination)}`, key);
+  });
+  $('route-shortcut').replaceChildren(new Option('주요 항로', ''), ...entries);
 }
 
 function setData(data) {
@@ -90,12 +95,9 @@ function setData(data) {
   state.data = data;
   options('equipment', data.equipment, value => value);
   options('currency', data.currencies, value => value);
+  populateRouteShortcuts(data);
   writeForm(defaults(data));
-  const badge = $('source-badge');
-  badge.dataset.live = String(!data.demo);
-  iconText(badge, data.demo ? 'database' : 'shield', data.demo ? '시연 데이터 사용 중' : '내 CSV 데이터 사용 중');
   $('active-source').textContent = `${data.name} · ${data.rows.length.toLocaleString('ko-KR')}건`;
-  $('demo-routes').hidden = !data.demo;
   setAnswer('현재 항로와 비교 조건을 이어받습니다.');
   runForm();
 }
@@ -127,9 +129,10 @@ function putResult(result) {
   state.selected.clear();
   updateRoute(result.spec);
   $('result-count').textContent = `${result.rows.length}건`;
-  $('result-caption').textContent = `${result.spec.origin} → ${result.spec.destination} · ${result.spec.equipment} × ${result.spec.quantity}대 · ${result.spec.currency} · ${state.data.demo ? '시연 데이터' : '내 CSV 데이터'}`;
+  $('result-caption').textContent = `${result.spec.origin} → ${result.spec.destination} · ${result.spec.equipment} × ${result.spec.quantity}대 · ${result.spec.currency} · ${state.data.demo ? '기본 데이터' : '불러온 파일'}`;
   $('table-note').textContent = `총운임 비교 가능 ${result.priced}건 · 항만 간 기본운임 + 할증료 + 항만비`;
   $('recommendations').innerHTML = recommendations(result);
+  $('tradeoff-chart').innerHTML = tradeoffChart(result);
   $('exclusions').hidden = !result.excluded.length;
   $('exclusions').open = false;
   $('excluded-count').textContent = `${result.excluded.length}건`;
@@ -228,14 +231,10 @@ async function checkWebGPU() {
 }
 
 function setRouteControls() {
-  $('demo-route-count').textContent = `${demo.origins.size}개 출발항 · ${demo.destinations.size}개 도착항`;
-  $('demo-route-options').innerHTML = DEMO_ROUTES.filter(route => route.region).map(route =>
-    `<button type="button" class="demo-route-option" data-origin="${route.origin}" data-destination="${route.destination}" aria-pressed="false"><span>${icon(route.icon)}</span><span><strong>${esc(demo.origins.get(route.origin))} → ${esc(demo.destinations.get(route.destination))}</strong><small>${route.region} · ${route.purpose}</small></span></button>`
-  ).join('');
-  $('demo-route-options').addEventListener('click', event => {
-    const button = event.target.closest('.demo-route-option');
-    if (!button || !state.data.demo) return;
-    const { origin, destination } = button.dataset;
+  $('route-shortcut').addEventListener('change', event => {
+    if (!event.target.value) return;
+    const [origin, destination] = event.target.value.split('/');
+    event.target.value = '';
     writeForm({ ...readForm(), origin, destination });
     state.version += 1;
     setAnswer('항로를 선택했습니다. 검색 조건을 확인하고 비교를 실행하세요.');
@@ -245,7 +244,6 @@ function setRouteControls() {
       if (key === 'origin') updatePortOptions();
       const spec = readForm();
       updateAgentContext(spec);
-      markDemoRoute(spec);
     });
   }
 }
@@ -350,7 +348,7 @@ function defaultControls() {
   setData(demo);
   if (!navigator.gpu) {
     $('check-gpu').disabled = true;
-    $('gpu-status').textContent = '이 브라우저에서 WebGPU를 사용할 수 없습니다. 기본 비교와 예시 문장은 실행됩니다.';
+    $('gpu-status').textContent = '이 브라우저에서 WebGPU를 사용할 수 없습니다. 기본 비교와 자연어 조회는 실행됩니다.';
   }
   updateModels();
   form.addEventListener('submit', event => {
@@ -369,12 +367,18 @@ function defaultControls() {
   $('agent-input').addEventListener('keydown', event => {
     if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); $('agent-form').requestSubmit(); }
   });
-  for (const button of document.querySelectorAll('[data-command]')) button.addEventListener('click', async () => { $('agent-input').value = button.dataset.command; await runAgent(button.dataset.command); });
+  $('agent-shortcut').addEventListener('change', async event => {
+    const { value } = event.target;
+    if (!value) return;
+    event.target.value = '';
+    $('agent-input').value = value;
+    await runAgent(value);
+  });
   $('start-embed').addEventListener('click', () => agent.intent.start());
   $('start-llm').addEventListener('click', () => agent.startLLM());
   $('check-gpu').addEventListener('click', checkWebGPU);
   $('sort').addEventListener('change', () => { state.version += 1; state.sort = $('sort').value; renderTable(); });
-  for (const id of ['open-data', 'source-badge']) $(id).addEventListener('click', () => { fileMessage(''); $('data-dialog').showModal(); });
+  $('open-data').addEventListener('click', () => { fileMessage(''); $('data-dialog').showModal(); });
   for (const button of document.querySelectorAll('[data-close]')) button.addEventListener('click', () => button.closest('dialog').close());
   $('pick-file').addEventListener('click', () => $('csv-file').click());
   $('csv-file').addEventListener('change', async event => { const [file] = event.target.files; event.target.value = ''; await readFile(file); });
@@ -384,7 +388,7 @@ function defaultControls() {
   zone.addEventListener('drop', async event => { event.preventDefault(); zone.classList.remove('drag'); await readFile(event.dataTransfer.files[0]); });
   $('data-dialog').addEventListener('close', () => { state.fileRequest += 1; });
   $('sample-download').addEventListener('click', () => download('freight-quotes-template.csv', sampleFile(today)));
-  $('sample-reset').addEventListener('click', () => { setData(demo); $('data-dialog').close(); toast('시연 데이터를 사용합니다.'); });
+  $('sample-reset').addEventListener('click', () => { setData(demo); $('data-dialog').close(); toast('기본 데이터를 불러왔습니다.'); });
   $('export').addEventListener('click', exportResult);
   const tabs = [...document.querySelectorAll('.section-nav a')];
   const updateNavigation = () => {
@@ -401,16 +405,6 @@ function defaultControls() {
 }
 
 function resultControls() {
-  $('recommendations').addEventListener('click', event => {
-    const button = event.target.closest('[data-rec]');
-    if (!button) return;
-    const row = Array.from($('result-table').querySelectorAll('[data-row]')).find(el => el.dataset.row === button.dataset.rec);
-    if (!row) return;
-    row.scrollIntoView({ block: 'center' });
-    row.classList.add('flash');
-    setTimeout(() => row.classList.remove('flash'), 1500);
-    row.querySelector('[data-detail]').focus({ preventScroll: true });
-  });
   $('result-table').addEventListener('change', event => {
     const checkbox = event.target.closest('[data-pick]');
     if (!checkbox) return;
