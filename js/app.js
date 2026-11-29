@@ -1,5 +1,5 @@
 import { addDays, dataset, DEMO_ROUTES, demoRoute, formatMoney, fromMinor, koreaToday, makeCsv, parseQuotes, sampleFile } from './data.js?v=3';
-import { Agent } from './agent/agent.js?v=3';
+import { Agent, intentLabels } from './agent/agent.js?v=4';
 import { compareSailings, sortQuotes, validate } from './agent/query.js?v=3';
 import { compareCards, desc, esc, excludedList, icon, icons, iconText, quoteDetail, recommendations, resultTable, shortDay } from './ui.js?v=2';
 
@@ -13,6 +13,7 @@ const demo = dataset(parseQuotes(sampleFile(today)), '시연용 가상 견적·�
 const state = { data: demo, result: null, selected: new Set(), sort: 'cost', version: 0, fileRequest: 0 };
 const agent = new Agent(updateModels);
 let toastTimer;
+let spreadsheetLibrary;
 
 function options(key, values, format) {
   fields[key].replaceChildren(...Array.from(values, value => new Option(format(value), Array.isArray(value) ? value[0] : value)));
@@ -24,7 +25,9 @@ function updatePortOptions(origin = fields.origin.value, destination = fields.de
     ['origin', data.origins, origin],
     ['destination', data.destinationsByOrigin.get(origin) || data.destinationsByOrigin.values().next().value, destination]
   ]) {
-    options(key, ports, ([code, name]) => narrowLayout.matches ? name : `${name} · ${code}`);
+    const counts = new Map();
+    for (const name of ports.values()) counts.set(name, (counts.get(name) || 0) + 1);
+    options(key, ports, ([code, name]) => counts.get(name) > 1 ? `${name} · ${code}` : name);
     if (ports.has(selected)) fields[key].value = selected;
   }
 }
@@ -72,8 +75,14 @@ function writeForm(spec) {
   }
   state.sort = spec.sort;
   $('sort').value = spec.sort;
-  state.demoDeadline = demoDeadline(spec.origin, spec.destination);
   updateAgentContext(spec);
+  markDemoRoute(spec);
+}
+
+function markDemoRoute(spec) {
+  for (const button of $('demo-route-options').querySelectorAll('button')) {
+    button.setAttribute('aria-pressed', String(button.dataset.origin === spec.origin && button.dataset.destination === spec.destination));
+  }
 }
 
 function setData(data) {
@@ -87,7 +96,7 @@ function setData(data) {
   iconText(badge, data.demo ? 'database' : 'shield', data.demo ? '시연 데이터 사용 중' : '내 CSV 데이터 사용 중');
   $('active-source').textContent = `${data.name} · ${data.rows.length.toLocaleString('ko-KR')}건`;
   $('demo-routes').hidden = !data.demo;
-  setAnswer('현재 비교 조건을 이어서 사용할 수 있습니다. “직항만 보여줘”를 눌러 보세요.');
+  setAnswer('현재 항로와 비교 조건을 이어받습니다.');
   runForm();
 }
 
@@ -117,9 +126,6 @@ function putResult(result) {
   state.result = result;
   state.selected.clear();
   updateRoute(result.spec);
-  for (const button of $('demo-route-options').querySelectorAll('button')) {
-    button.setAttribute('aria-pressed', String(button.dataset.origin === result.spec.origin && button.dataset.destination === result.spec.destination));
-  }
   $('result-count').textContent = `${result.rows.length}건`;
   $('result-caption').textContent = `${result.spec.origin} → ${result.spec.destination} · ${result.spec.equipment} × ${result.spec.quantity}대 · ${result.spec.currency} · ${state.data.demo ? '시연 데이터' : '내 CSV 데이터'}`;
   $('table-note').textContent = `총운임 비교 가능 ${result.priced}건 · 항만 간 기본운임 + 할증료 + 항만비`;
@@ -144,22 +150,40 @@ function updateSelection() {
   $('open-compare').disabled = count < 2;
 }
 
-function setAnswer(message, steps = [], tail = '', showResults = false) {
+function setAnswer(message, steps = [], tail = '', showResults = false, candidates = []) {
   const resultLink = showResults ? `<a class="agent-results-link" href="#results">${icon('chart')}<span>결과 보기</span>${icon('right')}</a>` : '';
-  $('agent-answer').innerHTML = `<span class="answer-icon">${icon('message')}</span><div><p>${esc(message)}</p>${tail ? `<p><strong>${esc(tail)}</strong></p>` : ''}${resultLink}</div>`;
+  const options = candidates.length ? `<div class="agent-candidates">${candidates.map(({ key, score }) => `<button type="button" class="btn small" data-intent="${esc(key)}">${esc(intentLabels[key])} ${score.toFixed(2)}</button>`).join('')}</div>` : '';
+  $('agent-answer').innerHTML = `<span class="answer-icon">${icon('message')}</span><div><p>${esc(message)}</p>${tail ? `<p><strong>${esc(tail)}</strong></p>` : ''}${resultLink}${options}</div>`;
   $('agent-steps').hidden = !steps.length;
   $('agent-steps').open = false;
   $('trace').innerHTML = steps.map(step => `<li>${esc(step)}</li>`).join('');
 }
 
-async function runAgent(text) {
+function outputRequest(text) {
+  const operations = [
+    ['xlsx', /(?:엑셀|xlsx)(?:\s*(?:파일|형식))?\s*(?:로|으로)?\s*(?:저장|다운로드|내려받|내보내|만들|받아)/i],
+    ['csv', /csv(?:\s*(?:파일|형식))?\s*(?:로|으로)?\s*(?:저장|다운로드|내려받|내보내|만들|받아)/i],
+    ['print', /(?:인쇄|프린트)(?:해|하|를|하기|\s|[.?!]|$)/i]
+  ];
+  for (const [kind, pattern] of operations) {
+    if (pattern.test(text)) {
+      const query = text.split(pattern, 1)[0].replace(/(?:현재\s*)?(?:비교\s*)?결과(?:를|을|도)?\s*$/u, '').trim();
+      return { kind, query };
+    }
+  }
+  return { query: text };
+}
+
+async function runAgent(text, forcedIntent) {
   const version = ++state.version;
-  setAnswer('요청을 해석 중입니다.');
+  const { kind, query } = outputRequest(text);
+  if (!query && kind) { await completeOutput(kind, version); return; }
+  setAnswer(agent.intent.state === 'loading' ? '요청을 해석 중입니다. 필요한 경우 임베딩 준비 후 실행됩니다.' : '요청을 해석 중입니다.');
   let outcome;
-  try { outcome = await agent.run(text, state.data, readForm(), today); }
+  try { outcome = await agent.run(query, state.data, readForm(), today, forcedIntent); }
   catch { outcome = { error: '요청을 처리하지 못했습니다. 비교 조건에서 다시 조회할 수 있습니다.' }; }
   if (version !== state.version) return;
-  if (outcome.error) { setAnswer(outcome.error); return; }
+  if (outcome.error) { setAnswer(outcome.error, outcome.steps, '', false, outcome.candidates); return; }
   setFormError('');
   if (outcome.review) {
     writeForm(outcome.review);
@@ -172,6 +196,7 @@ async function runAgent(text) {
   const best = spec.sort === 'eta' ? result.eta : spec.sort === 'etd' ? sortQuotes(result.rows, 'etd')[0] : result.cost || result.eta;
   const line = best ? `${desc(best)} · ${shortDay(best.eta)} 도착${best.total == null ? ' · 금액 확인 필요' : ` · ${formatMoney(best.total, best.currency)}`}` : '';
   const message = result.rows.length ? `${spec.directOnly ? '직항 ' : ''}조건에 맞는 비교 결과 ${result.rows.length}건을 찾았습니다.` : '조건에 맞는 항차가 없습니다. 출항 기간·도착 마감일과 제외 사유를 확인해 보세요.';
+  if (kind) { await completeOutput(kind, version, steps); return; }
   setAnswer(message, steps, line, true);
 }
 
@@ -181,10 +206,11 @@ function updateModels() {
   for (const [model, label, button] of models) {
     button.disabled = ['ready', 'loading'].includes(model.state) || (label === 'LLM' && !navigator.gpu);
     if (model.state === 'loading') status.push(`${label} 준비 중${model.progress == null ? '' : ` ${model.progress}%`}`);
-    if (model.state === 'ready') status.push(`${label} 준비 완료`);
+    if (model.state === 'ready') status.push(`${label} 준비 완료${model.dtype ? ` · WebGPU ${model.dtype}` : ''}`);
     if (model.state === 'error') status.push(`${label}을 시작하지 못했습니다. 기본 비교는 계속 사용할 수 있습니다.`);
   }
   $('model-status').textContent = status.join(' · ');
+  $('agent-status').textContent = agent.intent.state === 'ready' ? 'E5 임베딩 사용 가능 · CPU' : agent.intent.state === 'loading' ? `E5 임베딩 준비 중${agent.intent.progress == null ? '' : ` ${agent.intent.progress}%`}` : agent.intent.state === 'error' ? '임베딩을 불러오지 못했습니다. 규칙으로 비교할 수 있습니다.' : '';
   $('agent-badge').textContent = agent.llm.state === 'ready' ? '기기 내 LLM' : agent.intent.state === 'ready' ? '규칙 · 유사도' : '규칙 해석';
 }
 
@@ -210,23 +236,16 @@ function setRouteControls() {
     const button = event.target.closest('.demo-route-option');
     if (!button || !state.data.demo) return;
     const { origin, destination } = button.dataset;
-    writeForm({ ...defaults(demo), origin, destination, arriveBy: demoDeadline(origin, destination) });
-    $('agent-input').value = '';
-    if (runForm()) { setAnswer('새 시연 항로를 적용했습니다.'); showResults(); }
+    writeForm({ ...readForm(), origin, destination });
+    state.version += 1;
+    setAnswer('항로를 선택했습니다. 검색 조건을 확인하고 비교를 실행하세요.');
   });
   for (const key of ['origin', 'destination']) {
     fields[key].addEventListener('change', () => {
       if (key === 'origin') updatePortOptions();
       const spec = readForm();
-      const next = demoDeadline(spec.origin, spec.destination);
-      if (state.data.demo && spec.arriveBy === state.demoDeadline) fields.arriveBy.value = next;
-      state.demoDeadline = next;
-      const matches = state.data.rows.filter(row => row.origin === spec.origin && row.destination === spec.destination);
-      if (matches.length && !matches.some(row => row.equipment === spec.equipment && row.currency === spec.currency)) {
-        fields.equipment.value = matches[0].equipment;
-        fields.currency.value = matches[0].currency;
-      }
-      updateAgentContext(readForm());
+      updateAgentContext(spec);
+      markDemoRoute(spec);
     });
   }
 }
@@ -247,13 +266,53 @@ function download(filename, csv) {
   setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
 
-function exportResult() {
-  const result = state.result;
+function resultData(result, sort) {
   const header = ['status', 'reason', 'id', 'carrier', 'service', 'voyage', 'origin', 'destination', 'equipment', 'quantity', 'etd', 'eta', 'cutoff', 'transshipments', 'currency', 'base', 'surcharges', 'port_fees', 'total', 'scope', 'valid_from', 'valid_to', 'source', 'source_url'];
   const fieldsFor = row => [row.id, row.carrier, row.service, row.voyage, row.origin, row.destination, row.equipment, result.spec.quantity, row.etd, row.eta, row.cutoff, row.transshipments, row.currency, ...['base', 'surcharges', 'port_fees', 'total'].map(key => row[key] == null ? '' : fromMinor(row[key], row.currency)), row.scope, row.valid_from, row.valid_to, row.source, row.source_url];
-  const accepted = sortQuotes(result.rows, state.sort).map(row => [row.total == null ? 'schedule_only' : 'included', row.priceIssue, ...fieldsFor(row)]);
+  const accepted = sortQuotes(result.rows, sort).map(row => [row.total == null ? 'schedule_only' : 'included', row.priceIssue, ...fieldsFor(row)]);
   const rejected = result.excluded.map(({ row, reasons }) => ['excluded', reasons.join(' / '), ...fieldsFor(row)]);
-  download(`freight-${result.spec.origin}-${result.spec.destination}-${today}.csv`, makeCsv(header, [...accepted, ...rejected]));
+  return { header, rows: [...accepted, ...rejected], name: `freight-${result.spec.origin}-${result.spec.destination}-${today}` };
+}
+
+function exportResult() {
+  const { header, rows, name } = resultData(state.result, state.sort);
+  download(`${name}.csv`, makeCsv(header, rows));
+}
+
+function loadSpreadsheet() {
+  if (!spreadsheetLibrary) spreadsheetLibrary = new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = 'https://gabkeunc-sys.github.io/wms-agent/vendor/xlsx.full.min.js';
+    const finish = () => {
+      clearTimeout(timer);
+      if (window.XLSX) resolve(window.XLSX);
+      else { script.remove(); spreadsheetLibrary = null; reject(new Error('엑셀 파일을 만드는 모듈을 불러오지 못했습니다.')); }
+    };
+    const timer = setTimeout(finish, 12_000);
+    script.onload = finish;
+    script.onerror = finish;
+    document.head.append(script);
+  });
+  return spreadsheetLibrary;
+}
+
+async function completeOutput(kind, version, steps = []) {
+  if (!state.result?.routeCount) { setAnswer('내보낼 결과가 없습니다. 항로를 먼저 비교하세요.', steps); return; }
+  if (kind === 'csv') { exportResult(); setAnswer('현재 비교 결과를 CSV로 내려받았습니다.', steps); return; }
+  if (kind === 'print') { setAnswer('현재 비교 결과의 인쇄 화면을 엽니다.', steps); window.print(); return; }
+  const { header, rows, name } = resultData(state.result, state.sort);
+  setAnswer('엑셀 파일을 만드는 중입니다.', steps);
+  try {
+    const xlsx = await loadSpreadsheet();
+    if (version !== state.version) return;
+    const sheet = xlsx.utils.aoa_to_sheet([header, ...rows]);
+    const book = xlsx.utils.book_new();
+    xlsx.utils.book_append_sheet(book, sheet, '운임 비교');
+    xlsx.writeFile(book, `${name}.xlsx`);
+    setAnswer('현재 비교 결과를 엑셀로 내려받았습니다.', steps);
+  } catch {
+    if (version === state.version) setAnswer('엑셀 모듈을 불러오지 못했습니다. 결과 CSV로 내려받을 수 있습니다.', steps);
+  }
 }
 
 function fileMessage(message, error = false) {
@@ -303,6 +362,10 @@ function defaultControls() {
   form.addEventListener('input', () => { state.version += 1; updateAgentContext(readForm()); });
   $('reset').addEventListener('click', () => { writeForm(defaults()); $('agent-input').value = ''; runForm(); setAnswer('비교 조건을 초기화했습니다.'); });
   $('agent-form').addEventListener('submit', async event => { event.preventDefault(); const text = $('agent-input').value.trim(); if (text) await runAgent(text); });
+  $('agent-answer').addEventListener('click', async event => {
+    const button = event.target.closest('[data-intent]');
+    if (button) await runAgent($('agent-input').value.trim(), button.dataset.intent);
+  });
   $('agent-input').addEventListener('keydown', event => {
     if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); $('agent-form').requestSubmit(); }
   });
@@ -333,7 +396,8 @@ function defaultControls() {
   };
   updateNavigation();
   window.addEventListener('hashchange', updateNavigation);
-  narrowLayout.addEventListener('change', () => updatePortOptions());
+  agent.intent.start();
+  agent.restoreLLM();
 }
 
 function resultControls() {

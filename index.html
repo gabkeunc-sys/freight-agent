@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f3f6fc">
+  <meta name="theme-color" content="#f2f4f5">
   <meta name="description" content="해상 FCL 견적과 출항 일정을 조건별로 비교하는 포워딩 실무 도구">
   <title>Freight Desk · 해상 운임·항차 비교</title>
-  <link rel="stylesheet" href="./css/app.css?v=3">
+  <link rel="stylesheet" href="./css/app.css?v=4">
   <link rel="icon" href="./assets/gapcoding-logo.png" type="image/png">
   <link rel="apple-touch-icon" href="./assets/gapcoding-logo.png">
-  <script type="module" src="./js/app.js?v=3"></script>
+  <script type="module" src="./js/app.js?v=4"></script>
 </head>
 <body>
   <a class="skip" href="#search">비교 조건으로 이동</a>
@@ -25,16 +25,18 @@
     </div>
   </header>
   <main class="wrap">
-    <section class="hero" aria-labelledby="intro-title">
-      <div class="hero-copy"><p class="eyebrow"><span data-icon="container"></span> 해상 수출 FCL</p>
+    <section class="desk-heading" aria-labelledby="intro-title">
+      <div class="desk-title">
         <h1 id="intro-title">해상 운임·항차 비교</h1>
-        <p>도착 마감에 맞는 항차를 찾고, 견적의 총액과 운송 일정을 한눈에 비교하세요.</p>
-        <button type="button" class="source-badge" id="source-badge" data-icon="database">시연 데이터 사용 중</button>
+        <p><span data-icon="container"></span> 해상 수출 FCL <span class="desk-divider" aria-hidden="true"></span> 항만 간 견적</p>
       </div>
-      <div class="hero-route" aria-label="현재 검색 항로">
-        <div><small><span data-icon="anchor"></span> 출발항</small><strong id="hero-origin-code">KRPUS</strong><span id="hero-origin">부산</span></div>
-        <div class="route-track" aria-hidden="true"><span></span><i data-icon="ship"></i><span></span></div>
-        <div><small><span data-icon="flag"></span> 도착항</small><strong id="hero-dest-code">USLAX</strong><span id="hero-dest">로스앤젤레스</span></div>
+      <div class="desk-status">
+        <div class="active-lane" aria-label="현재 검색 항로">
+          <div><span id="hero-origin">부산</span><strong id="hero-origin-code">KRPUS</strong></div>
+          <span data-icon="arrow" aria-hidden="true"></span>
+          <div><span id="hero-dest">로스앤젤레스</span><strong id="hero-dest-code">USLAX</strong></div>
+        </div>
+        <button type="button" class="source-badge" id="source-badge" data-icon="database">시연 데이터 사용 중</button>
       </div>
     </section>
 
@@ -70,10 +72,11 @@
         </form>
       </section>
       <section id="assistant" class="panel assistant-panel" aria-labelledby="agent-title" tabindex="-1">
-        <div class="panel-heading"><div class="section-icon violet" data-icon="sparkles"></div><div><h2 id="agent-title">비교 에이전트</h2><p>자연어로 비교 조건을 바꿀 수 있습니다.</p></div><span id="agent-badge" class="pill mode">규칙 해석</span></div>
+        <div class="panel-heading"><div class="section-icon" data-icon="message"></div><div><h2 id="agent-title">비교 에이전트</h2></div><span id="agent-badge" class="pill mode">규칙 해석</span></div>
+        <p id="agent-status" class="agent-status" aria-live="polite"></p>
         <form id="agent-form">
           <label class="sr-only" for="agent-input">비교 에이전트에 요청</label>
-          <div class="ask-box"><textarea id="agent-input" rows="3" maxlength="300" placeholder="예: 부산에서 LA로 40HC 한 대, 총운임이 가장 낮은 항차 찾아줘" required></textarea><button type="submit" class="btn primary send" aria-label="요청 실행" data-icon="send"></button></div>
+          <div class="ask-box"><textarea id="agent-input" rows="2" maxlength="300" placeholder="예: 도착 마감일은 그대로 두고 직항만 보여줘" required></textarea><button type="submit" class="btn primary send" aria-label="요청 실행" data-icon="send"></button></div>
         </form>
         <div class="quick" aria-label="요청 예시">
           <button type="button" data-command="직항만 보여줘" data-icon="ship">직항만</button>
@@ -83,7 +86,7 @@
         <div class="agent-answer" id="agent-answer" aria-live="polite"><span data-icon="message"></span><p>현재 비교 조건을 이어서 사용할 수 있습니다. “직항만 보여줘”를 눌러 보세요.</p></div>
         <details class="agent-steps" id="agent-steps" hidden><summary><span data-icon="list"></span> 조건 해석과 비교 과정 <span class="push" data-icon="chevron"></span></summary><ol id="trace"></ol></details>
         <div class="carry"><h3><span data-icon="sliders"></span> 이어받는 조건</h3><ul id="agent-context"></ul></div>
-        <details class="model-settings"><summary><span data-icon="cpu"></span> 기기에서 실행하는 AI 모델 <span class="push" data-icon="chevron"></span></summary><div class="model-body"><p>기본 비교와 예시 문장은 모든 지원 브라우저에서 바로 실행됩니다. Qwen LLM을 켜려면 WebGPU와 약 0.5 GB의 첫 모델 다운로드가 필요합니다.</p><div class="model-actions"><button type="button" class="btn small" id="check-gpu" data-icon="shield">WebGPU 확인</button><button type="button" class="btn small" id="start-llm" data-icon="cpu">Qwen LLM 켜기</button><button type="button" class="btn small" id="start-embed" data-icon="sparkles">문장 유사도 · 약 113 MB</button></div><p id="gpu-status" aria-live="polite"></p><p id="model-status" aria-live="polite"></p></div></details>
+        <details class="model-settings"><summary><span data-icon="cpu"></span> 기기에서 실행하는 AI 모델 <span class="push" data-icon="chevron"></span></summary><div class="model-body"><p>기본 비교와 예시 문장은 모델 다운로드 없이 실행됩니다.</p><div class="model-options"><div><strong>문장 유사도 · E5 임베딩</strong><p>CPU에서 실행 · 첫 다운로드 약 113 MB</p><button type="button" class="btn small" id="start-embed" data-icon="search">임베딩 켜기</button></div><div><strong>조건 해석 · Qwen LLM</strong><p>WebGPU 필요 · 첫 다운로드 약 0.5 GB</p><div class="model-actions"><button type="button" class="btn small" id="check-gpu" data-icon="shield">WebGPU 확인</button><button type="button" class="btn small" id="start-llm" data-icon="cpu">Qwen LLM 켜기</button></div><p id="gpu-status" aria-live="polite"></p></div></div><p id="model-status" aria-live="polite"></p></div></details>
       </section>
     </div>
 
@@ -97,7 +100,7 @@
       </div>
       <details class="panel exclusions" id="exclusions" hidden><summary><span data-icon="info"></span><strong>조건에서 제외된 항차</strong><span class="pill count" id="excluded-count"></span><span class="push" data-icon="chevron"></span></summary><div id="excluded-list"></div></details>
     </section>
-    <footer class="footer"><span>FreightDesk · 해상 운임·항차 비교</span><div><span>ETD·ETA는 각 항만의 현지 날짜</span><a href="https://commons.wikimedia.org/wiki/File:Container_ship_NYK_Themis_at_the_Port_of_Los_Angeles.jpg" target="_blank" rel="noopener noreferrer">항만 사진 · Downtowngal</a></div></footer>
+    <footer class="footer"><span>FreightDesk · 해상 운임·항차 비교</span><span>ETD·ETA는 각 항만의 현지 날짜</span></footer>
   </main>
 
   <dialog id="data-dialog" aria-labelledby="data-title"><div class="modal-head"><div class="heading-group"><span class="section-icon" data-icon="database"></span><div><h2 id="data-title">비교 데이터 관리</h2><p id="active-source"></p></div></div><button type="button" class="icon-btn" data-close aria-label="닫기" data-icon="close"></button></div><div class="modal-body">

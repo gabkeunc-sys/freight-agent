@@ -10,8 +10,10 @@ export class IntentRanker {
   constructor(update) { this.update = update; this.seq = 0; this.pending = new Map(); this.state = 'off'; }
 
   start() {
-    if (this.worker) return;
+    if (this.worker) return this.ready;
     this.state = 'loading';
+    this.ready = new Promise(resolve => { this.finish = resolve; });
+    this.loadTimer = setTimeout(() => this.fail('임베딩 모델 준비 시간이 초과됐습니다.'), 120_000);
     this.update();
     try {
       this.worker = new Worker(new URL('./embed.worker.js', import.meta.url), { type: 'module' });
@@ -20,7 +22,8 @@ export class IntentRanker {
         if (data.type === 'ready') {
           try {
             this.bank = await this.embed(BANK.flatMap(b => b.examples));
-            this.state = 'ready'; this.update();
+            clearTimeout(this.loadTimer);
+            this.state = 'ready'; this.update(); this.finish(true);
           } catch (error) { this.fail(error.message); }
         }
         const request = this.pending.get(data.id);
@@ -34,11 +37,16 @@ export class IntentRanker {
       this.worker.onerror = () => this.fail('모델 파일을 불러오지 못했습니다.');
       this.worker.postMessage({ type: 'init' });
     } catch (error) { this.fail(error.message); }
+    return this.ready;
   }
 
   fail(message) {
+    clearTimeout(this.loadTimer);
     this.worker?.terminate(); this.worker = null;
     this.state = 'error'; this.error = message; this.progress = null;
+    this.finish?.(false);
+    for (const request of this.pending.values()) { clearTimeout(request.timer); request.reject(new Error(message)); }
+    this.pending.clear();
     this.update();
   }
 
@@ -53,6 +61,7 @@ export class IntentRanker {
 
   async rank(text) {
     if (this.state !== 'ready') return null;
+    const started = performance.now();
     const [vector] = await this.embed([text]);
     let offset = 0;
     const scores = BANK.map(({ key, examples }) => {
@@ -63,6 +72,7 @@ export class IntentRanker {
       return { key, score };
     }).sort((a, b) => b.score - a.score);
     const [top, second] = scores;
-    return top.score >= 0.8 && top.score - second.score >= 0.025 ? top : null;
+    const margin = top.score - second.score;
+    return { best: top, candidates: scores.slice(0, 3), margin, accepted: top.score >= 0.75 && margin >= 0.02, ms: Math.round(performance.now() - started) };
   }
 }

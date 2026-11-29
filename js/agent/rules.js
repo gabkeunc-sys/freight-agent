@@ -126,7 +126,9 @@ export function hints(text, data, today) {
     values.departureFrom = departure[0].day;
     values.departureTo = departure[0].day;
   }
-  return { values, issues };
+  const spans = [...ports, ...valid.map(date => ({ start: date.index, end: date.end }))];
+  const masked = spans.sort((a, b) => b.start - a.start).reduce((value, span) => `${value.slice(0, span.start)}◇${value.slice(span.end)}`, text);
+  return { values, issues, masked };
 }
 
 // WMS 에이전트와 같은 우선순위로 확정 조건을 마지막에 적용한다.
