@@ -1,7 +1,12 @@
 import { addDays, isDate } from '../data.js';
 
 export const FOLLOW_RE = /^(?:그럼|그러면|여기서|그중|그 중)|직항만|환적도|마감(?:을|일까지)?\s*(?:바꿔|변경)|(?:더|가장)\s*(?:빠른|저렴한)|(?:수량|통화).{0,14}(?:바꿔|변경)/i;
-const ALIASES = { KRPUS: ['부산', 'busan', 'pusan'], KRINC: ['인천', 'incheon'], USLAX: ['로스앤젤레스', '로스 엔젤레스', '로스앤젤리스', 'los angeles', '엘에이', 'LA'], USLGB: ['롱비치', 'long beach'], KRKAN: ['광양', 'gwangyang'], SGSIN: ['싱가포르', 'singapore'] };
+const ALIASES = {
+  KRPUS: ['busan', 'pusan'], KRINC: ['incheon'], KRKAN: ['gwangyang'],
+  USLAX: ['로스 엔젤레스', '로스앤젤리스', 'los angeles', '엘에이', 'LA'], USLGB: ['long beach'], USNYC: ['new york', 'NYC'],
+  SGSIN: ['singapore'], JPTYO: ['동경', 'tokyo'], VNSGN: ['호치민', 'saigon', 'ho chi minh city'],
+  NLRTM: ['rotterdam'], DEHAM: ['hamburg']
+};
 const kNumber = { 한: 1, 두: 2, 세: 3, 네: 4, 다섯: 5, 여섯: 6, 일곱: 7, 여덟: 8, 아홉: 9, 열: 10 };
 const PORT_PREFIXES = new Set(['KR', 'US', 'JP', 'CN', 'SG', 'VN', 'HK', 'TW', 'CA', 'AU', 'MY', 'TH', 'ID', 'PH', 'AE', 'IN', 'NL', 'DE', 'GB', 'BE', 'FR', 'IT', 'ES', 'MX']);
 
@@ -57,7 +62,7 @@ export function hints(text, data, today) {
       if (data.origins.has(port.code)) values.origin = port.code;
       else issues.push(`${port.code} 출발 기준의 항차가 현재 데이터에 없습니다.`);
     }
-    if (/^\s*(?:로|으로|행|도착)/.test(after)) {
+    if (/^\s*(?:로|으로|행|도착)/.test(after) && values.origin !== port.code) {
       if (data.destinations.has(port.code)) values.destination = port.code;
       else issues.push(`${port.code} 도착 기준의 항차가 현재 데이터에 없습니다.`);
     }

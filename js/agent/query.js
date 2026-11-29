@@ -5,6 +5,7 @@ export const SORTS = { cost: '총운임 낮은 순', eta: '도착 빠른 순', e
 export function validate(criteria, data, today) {
   if (!data.origins.has(criteria.origin) || !data.destinations.has(criteria.destination)) return '출발항과 도착항을 선택하세요.';
   if (criteria.origin === criteria.destination) return '출발항과 도착항은 서로 달라야 합니다.';
+  if (!data.destinationsByOrigin.get(criteria.origin)?.has(criteria.destination)) return '현재 데이터에 이 출발항과 도착항 조합이 없습니다. 다른 항로를 선택하세요.';
   if (!data.equipment.includes(criteria.equipment)) return '컨테이너 규격을 확인하세요.';
   if (!Number.isInteger(criteria.quantity) || criteria.quantity < 1 || criteria.quantity > 999) return '컨테이너 수량은 1~999대 사이의 정수여야 합니다.';
   if (!isDate(criteria.departureFrom) || !isDate(criteria.departureTo) || criteria.departureFrom > criteria.departureTo) return '출항 시작일과 종료일을 확인하세요.';

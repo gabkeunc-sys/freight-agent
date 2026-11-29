@@ -1,5 +1,5 @@
-import { compareSailings, SORTS, validate } from './query.js';
-import { FOLLOW_RE, hints, merge } from './rules.js';
+import { compareSailings, SORTS, validate } from './query.js?v=3';
+import { FOLLOW_RE, hints, merge } from './rules.js?v=3';
 import { IntentRanker } from '../nl/nl.js';
 
 const DEFAULT_FIELDS = ['origin', 'destination', 'equipment', 'quantity', 'departureFrom', 'departureTo', 'arriveBy', 'currency', 'directOnly', 'sort'];

@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#f3f6fc">
   <meta name="description" content="해상 FCL 견적과 출항 일정을 조건별로 비교하는 포워딩 실무 도구">
   <title>Freight Desk · 해상 운임·항차 비교</title>
-  <link rel="stylesheet" href="./css/app.css?v=2">
+  <link rel="stylesheet" href="./css/app.css?v=3">
   <link rel="icon" href="./assets/gapcoding-logo.png" type="image/png">
   <link rel="apple-touch-icon" href="./assets/gapcoding-logo.png">
-  <script type="module" src="./js/app.js?v=2"></script>
+  <script type="module" src="./js/app.js?v=3"></script>
 </head>
 <body>
   <a class="skip" href="#search">비교 조건으로 이동</a>
@@ -36,6 +36,11 @@
         <div class="route-track" aria-hidden="true"><span></span><i data-icon="ship"></i><span></span></div>
         <div><small><span data-icon="flag"></span> 도착항</small><strong id="hero-dest-code">USLAX</strong><span id="hero-dest">로스앤젤레스</span></div>
       </div>
+    </section>
+
+    <section id="demo-routes" class="demo-routes" aria-labelledby="demo-route-title">
+      <div class="demo-heading"><span data-icon="ship"></span><h2 id="demo-route-title">시연 항로</h2><span id="demo-route-count"></span></div>
+      <div id="demo-route-options" class="demo-route-options"></div>
     </section>
 
     <div class="workspace">
@@ -78,7 +83,7 @@
         <div class="agent-answer" id="agent-answer" aria-live="polite"><span data-icon="message"></span><p>현재 비교 조건을 이어서 사용할 수 있습니다. “직항만 보여줘”를 눌러 보세요.</p></div>
         <details class="agent-steps" id="agent-steps" hidden><summary><span data-icon="list"></span> 조건 해석과 비교 과정 <span class="push" data-icon="chevron"></span></summary><ol id="trace"></ol></details>
         <div class="carry"><h3><span data-icon="sliders"></span> 이어받는 조건</h3><ul id="agent-context"></ul></div>
-        <details class="model-settings"><summary><span data-icon="cpu"></span> 기기에서 실행하는 AI 모델 <span class="push" data-icon="chevron"></span></summary><div class="model-body"><p>기본 조회는 즉시 실행됩니다. 문장 해석을 넓히려면 기기에 모델을 내려받으세요.</p><div class="model-actions"><button type="button" class="btn small" id="start-embed" data-icon="sparkles">문장 유사도 · 약 113 MB</button><button type="button" class="btn small" id="start-llm" data-icon="cpu">LLM · WebGPU · 약 0.5 GB</button></div><p id="model-status" aria-live="polite"></p></div></details>
+        <details class="model-settings"><summary><span data-icon="cpu"></span> 기기에서 실행하는 AI 모델 <span class="push" data-icon="chevron"></span></summary><div class="model-body"><p>기본 비교와 예시 문장은 모든 지원 브라우저에서 바로 실행됩니다. Qwen LLM을 켜려면 WebGPU와 약 0.5 GB의 첫 모델 다운로드가 필요합니다.</p><div class="model-actions"><button type="button" class="btn small" id="check-gpu" data-icon="shield">WebGPU 확인</button><button type="button" class="btn small" id="start-llm" data-icon="cpu">Qwen LLM 켜기</button><button type="button" class="btn small" id="start-embed" data-icon="sparkles">문장 유사도 · 약 113 MB</button></div><p id="gpu-status" aria-live="polite"></p><p id="model-status" aria-live="polite"></p></div></details>
       </section>
     </div>
 

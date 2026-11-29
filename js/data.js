@@ -5,6 +5,20 @@ export const PORT_NAMES = {
   NLRTM: '로테르담', DEHAM: '함부르크', SGSIN: '싱가포르', JPTYO: '도쿄', VNSGN: '호찌민'
 };
 export const EQUIPMENT = new Set(['20GP', '40GP', '40HC', '40RF', '45HC']);
+export const DEMO_ROUTES = [
+  { origin: 'KRPUS', destination: 'USLAX', deadline: 29, region: '미주', icon: 'coins', purpose: '비용과 납기 비교' },
+  { origin: 'KRINC', destination: 'JPTYO', deadline: 11, region: '동북아', icon: 'timer', purpose: '가까운 납기 맞추기', transit: 4, base: 490 },
+  { origin: 'KRPUS', destination: 'SGSIN', deadline: 21, region: '동남아', icon: 'ship', purpose: '직항과 환적 비교', transit: 9, base: 800 },
+  { origin: 'KRPUS', destination: 'NLRTM', deadline: 49, region: '유럽', icon: 'flag', purpose: '장거리 견적 비교', transit: 34, base: 2270 },
+  { origin: 'KRPUS', destination: 'USLGB', deadline: 31, transit: 15, base: 1900 },
+  { origin: 'KRPUS', destination: 'USNYC', deadline: 47, transit: 28, base: 2590 },
+  { origin: 'KRINC', destination: 'VNSGN', deadline: 23, transit: 10, base: 710 },
+  { origin: 'KRKAN', destination: 'DEHAM', deadline: 54, transit: 37, base: 2520 }
+];
+
+export function demoRoute(origin, destination) {
+  return DEMO_ROUTES.find(route => route.origin === origin && route.destination === destination);
+}
 export const COLUMNS = [
   'id', 'carrier', 'service', 'voyage', 'origin', 'origin_name', 'destination', 'destination_name', 'equipment',
   'etd', 'eta', 'cutoff', 'transshipments', 'currency', 'base', 'surcharges', 'port_fees', 'scope',
@@ -163,14 +177,32 @@ export function sampleFile(today) {
     { id: 'FD-111', carrier: 'Blue Meridian', service: 'PA5', voyage: 'BM347E', equipment: '20GP', etd: d(8), eta: d(22), cutoff: d(6), transshipments: 0, base: 1210, surcharges: 165, port_fees: 110 },
     { id: 'FD-112', carrier: 'Pacific Gate', service: 'TP1', voyage: 'PG101E', etd: d(5), eta: d(19), cutoff: d(3), transshipments: 0, base: 3170000, surcharges: 390000, port_fees: 195000, currency: 'KRW' }
   ].map(q => ({ ...common, ...q }));
+  const archetypes = [
+    { carrier: 'Pacific Gate', depart: 4, extraDays: 0, transshipments: 0, uplift: 190 },
+    { carrier: 'Hansea Lines', depart: 5, extraDays: 4, transshipments: 1, uplift: 0 },
+    { carrier: 'Blue Meridian', depart: 6, extraDays: 0, transshipments: 0, uplift: 85 },
+    { carrier: 'Northstar Ocean', depart: 11, extraDays: 4, transshipments: 1, uplift: -65 }
+  ];
+  for (const route of DEMO_ROUTES.filter(item => item.transit)) {
+    const { origin, destination, transit, base } = route;
+    for (const [index, example] of archetypes.entries()) {
+      const { depart, extraDays, carrier, transshipments, uplift } = example;
+      spec.push({ ...common, origin, destination, carrier, transshipments,
+        id: `FD-${origin}-${destination}-${index + 1}`, service: `${destination.slice(2)}${index + 1}`, voyage: `D${index + 1}E`,
+        etd: d(depart), eta: d(depart + transit + extraDays), cutoff: d(depart - 2),
+        base: base + uplift, surcharges: 110, port_fees: 90 });
+    }
+  }
   return makeCsv(COLUMNS, spec.map(row => COLUMNS.map(k => row[k])));
 }
 
 export function dataset(rows, name, demo) {
-  const origins = new Map(), destinations = new Map();
+  const origins = new Map(), destinations = new Map(), destinationsByOrigin = new Map();
   for (const row of rows) {
     origins.set(row.origin, row.origin_name);
     destinations.set(row.destination, row.destination_name);
+    if (!destinationsByOrigin.has(row.origin)) destinationsByOrigin.set(row.origin, new Map());
+    destinationsByOrigin.get(row.origin).set(row.destination, row.destination_name);
   }
-  return { rows, name, demo, origins, destinations, equipment: [...new Set(rows.map(r => r.equipment))], currencies: [...new Set(rows.map(r => r.currency))] };
+  return { rows, name, demo, origins, destinations, destinationsByOrigin, equipment: [...new Set(rows.map(r => r.equipment))], currencies: [...new Set(rows.map(r => r.currency))] };
 }

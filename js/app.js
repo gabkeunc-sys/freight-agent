@@ -1,6 +1,6 @@
-import { addDays, dataset, formatMoney, fromMinor, koreaToday, makeCsv, parseQuotes, sampleFile } from './data.js';
-import { Agent } from './agent/agent.js';
-import { compareSailings, sortQuotes, validate } from './agent/query.js';
+import { addDays, dataset, DEMO_ROUTES, demoRoute, formatMoney, fromMinor, koreaToday, makeCsv, parseQuotes, sampleFile } from './data.js?v=3';
+import { Agent } from './agent/agent.js?v=3';
+import { compareSailings, sortQuotes, validate } from './agent/query.js?v=3';
 import { compareCards, desc, esc, excludedList, icon, icons, iconText, quoteDetail, recommendations, resultTable, shortDay } from './ui.js?v=2';
 
 const $ = id => document.getElementById(id);
@@ -18,9 +18,12 @@ function options(key, values, format) {
   fields[key].replaceChildren(...Array.from(values, value => new Option(format(value), Array.isArray(value) ? value[0] : value)));
 }
 
-function updatePortOptions() {
-  for (const [key, ports] of [['origin', state.data.origins], ['destination', state.data.destinations]]) {
-    const selected = fields[key].value;
+function updatePortOptions(origin = fields.origin.value, destination = fields.destination.value) {
+  const data = state.data;
+  for (const [key, ports, selected] of [
+    ['origin', data.origins, origin],
+    ['destination', data.destinationsByOrigin.get(origin) || data.destinationsByOrigin.values().next().value, destination]
+  ]) {
     options(key, ports, ([code, name]) => narrowLayout.matches ? name : `${name} · ${code}`);
     if (ports.has(selected)) fields[key].value = selected;
   }
@@ -32,8 +35,18 @@ function defaults(data = state.data) {
   return {
     origin: first.origin, destination: first.destination, equipment: first.equipment, currency: first.currency,
     quantity: 1, departureFrom: today, departureTo: data.demo ? addDays(today, 16) : dates.at(-1) || addDays(today, 30),
-    arriveBy: data.demo ? addDays(today, 29) : '', directOnly: false, sort: 'cost'
+    arriveBy: data.demo ? demoDeadline(first.origin, first.destination) : '', directOnly: false, sort: 'cost'
   };
+}
+
+function demoDeadline(origin, destination) {
+  return addDays(today, demoRoute(origin, destination)?.deadline ?? 29);
+}
+
+function showResults() {
+  if (window.location.hash === '#results') $('results').scrollIntoView();
+  else window.location.hash = 'results';
+  $('results').focus({ preventScroll: true });
 }
 
 function readForm() {
@@ -52,19 +65,20 @@ function updateAgentContext(spec) {
 }
 
 function writeForm(spec) {
+  updatePortOptions(spec.origin, spec.destination);
   for (const key of fieldNames) {
     if (key === 'directOnly') fields[key].checked = spec[key];
     else fields[key].value = spec[key];
   }
   state.sort = spec.sort;
   $('sort').value = spec.sort;
+  state.demoDeadline = demoDeadline(spec.origin, spec.destination);
   updateAgentContext(spec);
 }
 
 function setData(data) {
   state.version += 1;
   state.data = data;
-  updatePortOptions();
   options('equipment', data.equipment, value => value);
   options('currency', data.currencies, value => value);
   writeForm(defaults(data));
@@ -72,6 +86,7 @@ function setData(data) {
   badge.dataset.live = String(!data.demo);
   iconText(badge, data.demo ? 'database' : 'shield', data.demo ? '시연 데이터 사용 중' : '내 CSV 데이터 사용 중');
   $('active-source').textContent = `${data.name} · ${data.rows.length.toLocaleString('ko-KR')}건`;
+  $('demo-routes').hidden = !data.demo;
   setAnswer('현재 비교 조건을 이어서 사용할 수 있습니다. “직항만 보여줘”를 눌러 보세요.');
   runForm();
 }
@@ -102,6 +117,9 @@ function putResult(result) {
   state.result = result;
   state.selected.clear();
   updateRoute(result.spec);
+  for (const button of $('demo-route-options').querySelectorAll('button')) {
+    button.setAttribute('aria-pressed', String(button.dataset.origin === result.spec.origin && button.dataset.destination === result.spec.destination));
+  }
   $('result-count').textContent = `${result.rows.length}건`;
   $('result-caption').textContent = `${result.spec.origin} → ${result.spec.destination} · ${result.spec.equipment} × ${result.spec.quantity}대 · ${result.spec.currency} · ${state.data.demo ? '시연 데이터' : '내 CSV 데이터'}`;
   $('table-note').textContent = `총운임 비교 가능 ${result.priced}건 · 항만 간 기본운임 + 할증료 + 항만비`;
@@ -161,13 +179,56 @@ function updateModels() {
   const models = [[agent.intent, '문장 유사도', $('start-embed')], [agent.llm, 'LLM', $('start-llm')]];
   const status = [];
   for (const [model, label, button] of models) {
-    button.disabled = ['ready', 'loading'].includes(model.state);
+    button.disabled = ['ready', 'loading'].includes(model.state) || (label === 'LLM' && !navigator.gpu);
     if (model.state === 'loading') status.push(`${label} 준비 중${model.progress == null ? '' : ` ${model.progress}%`}`);
     if (model.state === 'ready') status.push(`${label} 준비 완료`);
     if (model.state === 'error') status.push(`${label}을 시작하지 못했습니다. 기본 비교는 계속 사용할 수 있습니다.`);
   }
   $('model-status').textContent = status.join(' · ');
   $('agent-badge').textContent = agent.llm.state === 'ready' ? '기기 내 LLM' : agent.intent.state === 'ready' ? '규칙 · 유사도' : '규칙 해석';
+}
+
+async function checkWebGPU() {
+  const button = $('check-gpu');
+  const output = $('gpu-status');
+  button.disabled = true;
+  output.textContent = 'WebGPU 어댑터를 확인하는 중입니다.';
+  try {
+    const adapter = await navigator.gpu.requestAdapter();
+    output.textContent = adapter ? 'WebGPU 어댑터를 감지했습니다. Qwen LLM 켜기로 실제 모델 로딩을 확인하세요.' : '사용 가능한 WebGPU 어댑터를 감지하지 못했습니다. 기본 비교는 사용할 수 있습니다.';
+  } catch {
+    output.textContent = '이 브라우저에서 WebGPU 어댑터를 확인할 수 없습니다. 기본 비교는 사용할 수 있습니다.';
+  } finally { button.disabled = false; }
+}
+
+function setRouteControls() {
+  $('demo-route-count').textContent = `${demo.origins.size}개 출발항 · ${demo.destinations.size}개 도착항`;
+  $('demo-route-options').innerHTML = DEMO_ROUTES.filter(route => route.region).map(route =>
+    `<button type="button" class="demo-route-option" data-origin="${route.origin}" data-destination="${route.destination}" aria-pressed="false"><span>${icon(route.icon)}</span><span><strong>${esc(demo.origins.get(route.origin))} → ${esc(demo.destinations.get(route.destination))}</strong><small>${route.region} · ${route.purpose}</small></span></button>`
+  ).join('');
+  $('demo-route-options').addEventListener('click', event => {
+    const button = event.target.closest('.demo-route-option');
+    if (!button || !state.data.demo) return;
+    const { origin, destination } = button.dataset;
+    writeForm({ ...defaults(demo), origin, destination, arriveBy: demoDeadline(origin, destination) });
+    $('agent-input').value = '';
+    if (runForm()) { setAnswer('새 시연 항로를 적용했습니다.'); showResults(); }
+  });
+  for (const key of ['origin', 'destination']) {
+    fields[key].addEventListener('change', () => {
+      if (key === 'origin') updatePortOptions();
+      const spec = readForm();
+      const next = demoDeadline(spec.origin, spec.destination);
+      if (state.data.demo && spec.arriveBy === state.demoDeadline) fields.arriveBy.value = next;
+      state.demoDeadline = next;
+      const matches = state.data.rows.filter(row => row.origin === spec.origin && row.destination === spec.destination);
+      if (matches.length && !matches.some(row => row.equipment === spec.equipment && row.currency === spec.currency)) {
+        fields.equipment.value = matches[0].equipment;
+        fields.currency.value = matches[0].currency;
+      }
+      updateAgentContext(readForm());
+    });
+  }
 }
 
 function toast(message) {
@@ -226,16 +287,18 @@ async function readFile(file) {
 function defaultControls() {
   icons();
   iconText($('as-of'), 'calendar', `견적 유효기간 확인 기준 ${today} · 한국 날짜`);
+  setRouteControls();
   setData(demo);
+  if (!navigator.gpu) {
+    $('check-gpu').disabled = true;
+    $('gpu-status').textContent = '이 브라우저에서 WebGPU를 사용할 수 없습니다. 기본 비교와 예시 문장은 실행됩니다.';
+  }
+  updateModels();
   form.addEventListener('submit', event => {
     event.preventDefault();
     if (!runForm()) return;
     setAnswer('비교 조건을 업데이트했습니다.');
-    if (narrowLayout.matches) {
-      if (window.location.hash === '#results') $('results').scrollIntoView();
-      else window.location.hash = 'results';
-      $('results').focus({ preventScroll: true });
-    }
+    if (narrowLayout.matches) showResults();
   });
   form.addEventListener('input', () => { state.version += 1; updateAgentContext(readForm()); });
   $('reset').addEventListener('click', () => { writeForm(defaults()); $('agent-input').value = ''; runForm(); setAnswer('비교 조건을 초기화했습니다.'); });
@@ -246,6 +309,7 @@ function defaultControls() {
   for (const button of document.querySelectorAll('[data-command]')) button.addEventListener('click', async () => { $('agent-input').value = button.dataset.command; await runAgent(button.dataset.command); });
   $('start-embed').addEventListener('click', () => agent.intent.start());
   $('start-llm').addEventListener('click', () => agent.startLLM());
+  $('check-gpu').addEventListener('click', checkWebGPU);
   $('sort').addEventListener('change', () => { state.version += 1; state.sort = $('sort').value; renderTable(); });
   for (const id of ['open-data', 'source-badge']) $(id).addEventListener('click', () => { fileMessage(''); $('data-dialog').showModal(); });
   for (const button of document.querySelectorAll('[data-close]')) button.addEventListener('click', () => button.closest('dialog').close());
@@ -269,7 +333,7 @@ function defaultControls() {
   };
   updateNavigation();
   window.addEventListener('hashchange', updateNavigation);
-  narrowLayout.addEventListener('change', updatePortOptions);
+  narrowLayout.addEventListener('change', () => updatePortOptions());
 }
 
 function resultControls() {
