@@ -23,7 +23,14 @@ const drawings = {
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>',
   shield: '<path d="M12 22s7-3.3 7-10V5l-7-3-7 3v7c0 6.7 7 10 7 10Z"/><path d="m9 12 2 2 4-4"/>',
   close: '<path d="m6 6 12 12M18 6 6 18"/>',
-  columns: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/>'
+  columns: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/>',
+  anchor: '<circle cx="12" cy="5" r="2"/><path d="M12 7v14M8 11h8M4 15v2a8 8 0 0 0 16 0v-2M2 17l2-2 2 2m12 0 2-2 2 2"/>',
+  flag: '<path d="M5 21V4m0 1c5-4 9 3 14-1v9c-5 4-9-3-14 1"/>',
+  container: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 9v6m4-6v6m4-6v6M3 9h2m14 6h2"/>',
+  boxes: '<path d="m12 2 5 3v5l-5 3-5-3V5l5-3Zm-5 9 5 3v5l-5 3-5-3v-5l5-3Zm10 0 5 3v5l-5 3-5-3v-5l5-3Z"/>',
+  chart: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 16v-4m4 4V8m4 8v-6"/>',
+  sort: '<path d="M4 6h16M4 12h12M4 18h8"/>',
+  file: '<path d="M6 3h8l4 4v14H6V3Zm8 0v5h4m-9 5h6m-6 4h6"/>'
 };
 
 export function icon(name) {
@@ -50,7 +57,7 @@ const money = row => row.total == null ? '금액 확인' : formatMoney(row.total
 const desc = row => [row.carrier, row.voyage || row.service || row.id].join(' · ');
 
 function rec({ kind, symbol, label, value, note, row }) {
-  return `<button type="button" class="rec ${kind}" ${row ? `data-rec="${esc(row.id)}"` : 'disabled'}><span class="rec-icon">${icon(symbol)}</span><span><span class="rec-label">${label}</span><strong>${esc(value)}</strong><small>${esc(note)}</small></span></button>`;
+  return `<button type="button" class="rec ${kind}" ${row ? `data-rec="${esc(row.id)}"` : 'disabled'}><span class="rec-icon">${icon(symbol)}</span><span class="rec-copy"><span class="rec-label">${label}</span><strong>${esc(value)}</strong><small>${esc(note)}</small></span>${row ? `<span class="rec-link">${icon('right')}</span>` : ''}</button>`;
 }
 
 export function recommendations(result) {
@@ -65,27 +72,27 @@ export function recommendations(result) {
   ].join('');
 }
 
-const label = text => `<span class="mobile-label" aria-hidden="true">${text}</span>`;
+const label = (text, symbol) => `<span class="mobile-label" aria-hidden="true">${icon(symbol)}${text}</span>`;
 
 export function resultTable(result, selected, sort) {
   if (!result.rows.length) return `<div class="empty">${icon('search')}<strong>조건에 맞는 항차가 없습니다.</strong><span>${result.routeCount ? '출항 기간과 도착 마감일을 확인하거나 제외 사유를 열어 보세요.' : '선택한 항로·컨테이너 규격의 데이터가 없습니다.'}</span></div>`;
   const rows = sortQuotes(result.rows, sort).map(row => {
     const chosen = selected.has(row.id);
     return `<tr data-row="${esc(row.id)}"${chosen ? ' class="chosen"' : ''}>
-      <td><input type="checkbox" class="pick" data-pick="${esc(row.id)}" aria-label="${esc(desc(row))} 비교에 추가" ${chosen ? 'checked' : ''}><span class="mobile-select" aria-hidden="true">비교 대상 선택</span></td>
-      <td class="carrier">${label('선사 · 항차')}<strong>${esc(row.carrier)}</strong><small>${esc([row.service, row.voyage || row.id].filter(Boolean).join(' · '))}</small></td>
-      <td>${label('출항 ETD')}<strong>${shortDay(row.etd)}</strong><small>반입 ${shortDay(row.cutoff)}</small></td>
-      <td>${label('도착 ETA')}<strong>${shortDay(row.eta)}</strong><small>운송 ${row.days}일</small></td>
-      <td>${label('운송 유형')}<span class="tag ${row.transshipments ? 'gray' : 'teal'}">${journey(row)}</span></td>
-      <td class="money">${label(`총운임 · ${result.spec.quantity}대`)}<span class="${row.total == null ? 'unpriced' : ''}">${money(row)}</span><small>${row.priceIssue || `1대 ${formatMoney(row.unit, row.currency)}`}</small></td>
-      <td class="detail-cell"><button type="button" class="detail-btn" data-detail="${esc(row.id)}">견적 근거 ${icon('right')}</button></td></tr>`;
+      <td class="pick-cell"><label class="select-quote"><input type="checkbox" class="pick" data-pick="${esc(row.id)}" aria-label="${esc(desc(row))} 비교에 추가" ${chosen ? 'checked' : ''}><span class="mobile-select" aria-hidden="true">선택</span></label></td>
+      <td class="carrier"><span class="carrier-symbol" aria-hidden="true">${icon('ship')}</span><div><strong>${esc(row.carrier)}</strong><small>${esc([row.service, row.voyage || row.id].filter(Boolean).join(' · '))}</small></div></td>
+      <td class="schedule etd">${label('출항 ETD', 'anchor')}<strong>${shortDay(row.etd)}</strong><small>반입 ${shortDay(row.cutoff)}</small></td>
+      <td class="schedule eta">${label('도착 ETA', 'flag')}<strong>${shortDay(row.eta)}</strong><small>운송 ${row.days}일</small></td>
+      <td class="method"><span class="tag ${row.transshipments ? 'gray' : 'teal'}">${icon(row.transshipments ? 'arrow' : 'ship')}${journey(row)}</span></td>
+      <td class="money">${label(`총운임 · ${result.spec.quantity}대`, 'coins')}<span class="${row.total == null ? 'unpriced' : ''}">${money(row)}</span><small>${row.priceIssue || `1대 ${formatMoney(row.unit, row.currency)}`}</small></td>
+      <td class="detail-cell"><button type="button" class="detail-btn" data-detail="${esc(row.id)}">${icon('file')}<span>견적 근거</span>${icon('right')}</button></td></tr>`;
   }).join('');
   return `<div class="table-shell"><table class="result-grid"><thead><tr><th scope="col"><span class="sr-only">비교 선택</span></th><th scope="col">선사 · 항차</th><th scope="col">출항 ETD</th><th scope="col">도착 ETA</th><th scope="col">운송 유형</th><th scope="col">총운임 · ${result.spec.quantity}대</th><th scope="col">상세</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
 export function excludedList(excluded) {
   const limit = 100;
-  return `<ul class="excluded-rows">${excluded.slice(0, limit).map(({ row, reasons }) => `<li><strong>${esc(desc(row))}</strong><span>${esc(reasons.join(' · '))}</span></li>`).join('')}</ul>${excluded.length > limit ? `<p class="extra">첫 ${limit}건을 표시합니다. 전체 제외 사유는 결과 CSV에 포함됩니다.</p>` : ''}`;
+  return `<ul class="excluded-rows">${excluded.slice(0, limit).map(({ row, reasons }) => `<li><strong>${icon('ship')}${esc(desc(row))}</strong><span>${esc(reasons.join(' · '))}</span></li>`).join('')}</ul>${excluded.length > limit ? `<p class="extra">첫 ${limit}건을 표시합니다. 전체 제외 사유는 결과 CSV에 포함됩니다.</p>` : ''}`;
 }
 
 function block(label, value) { return `<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`; }
@@ -98,7 +105,7 @@ export function quoteDetail(row, quantity) {
     ${block('출항 ETD · 현지', row.etd)}${block('도착 ETA · 현지', `${row.eta} · ${row.days}일`)}
     ${block('반입 마감일', row.cutoff || '미확인')}${block('운송 유형', journey(row))}
     ${block('견적 유효기간', row.valid_from ? `${row.valid_from} ~ ${row.valid_to}` : '미등록')}${block('비용 범위 · 통화', `${scope} · ${row.currency}`)}
-    </dl><h3>비용 내역 · 1대 기준</h3><dl class="costs">
+    </dl><h3 class="cost-heading">${icon('coins')} 비용 내역 · 1대 기준</h3><dl class="costs">
     ${block('기본운임', formatMoney(row.base, row.currency))}${block('할증료', formatMoney(row.surcharges, row.currency))}${block('항만비', formatMoney(row.port_fees, row.currency))}
     <div class="total"><dt>${quantity}대 총운임</dt><dd>${esc(row.total == null ? row.priceIssue : money(row))}</dd></div></dl>
     <p class="evidence">${icon('database')} 출처 · ${row.source_url ? `<a href="${esc(row.source_url)}" target="_blank" rel="noopener noreferrer">${esc(row.source)}</a>` : esc(row.source)}</p>`;
@@ -110,7 +117,7 @@ export function compareCards(rows) {
   return `<div class="compare-grid">${rows.map(row => {
     const days = dayDiff(fastest.eta, row.eta);
     const delta = cheapest && row.total != null ? row.total - cheapest.total : null;
-    return `<article class="compare-item"><h3>${esc(row.carrier)}</h3><p>${esc(row.voyage || row.id)} · ${journey(row)}</p><p>출항 <strong>${row.etd}</strong></p><p>도착 <strong>${row.eta}</strong> ${days ? `· ${days}일 뒤` : '· 가장 빠름'}</p><p>총운임 <strong>${money(row)}</strong></p>${delta == null ? '' : `<p>${delta ? `최저 대비 +${formatMoney(delta, row.currency)}` : '선택 항차 중 최저가'}</p>`}</article>`;
+    return `<article class="compare-item"><h3>${icon('ship')}${esc(row.carrier)}</h3><p>${esc(row.voyage || row.id)} · ${journey(row)}</p><p>출항 <strong>${row.etd}</strong></p><p>도착 <strong>${row.eta}</strong> ${days ? `· ${days}일 뒤` : '· 가장 빠름'}</p><p>총운임 <strong>${money(row)}</strong></p>${delta == null ? '' : `<p>${delta ? `최저 대비 +${formatMoney(delta, row.currency)}` : '선택 항차 중 최저가'}</p>`}</article>`;
   }).join('')}</div>`;
 }
 

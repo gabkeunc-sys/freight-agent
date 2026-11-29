@@ -2,55 +2,70 @@
 <html lang="ko">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#10233d">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f3f6fc">
   <meta name="description" content="해상 FCL 견적과 출항 일정을 조건별로 비교하는 포워딩 실무 도구">
   <title>Freight Desk · 해상 운임·항차 비교</title>
   <link rel="stylesheet" href="./css/app.css">
-  <link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="./assets/gapcoding-logo.png" type="image/png">
+  <link rel="apple-touch-icon" href="./assets/gapcoding-logo.png">
   <script type="module" src="./js/app.js"></script>
 </head>
 <body>
   <a class="skip" href="#search">비교 조건으로 이동</a>
   <header class="topbar">
     <div class="top-inner">
-      <a class="brand" href="./" aria-label="Freight Desk 처음으로"><img src="./assets/icon.svg" width="37" height="37" alt=""><span>Freight<span class="brand-accent">Desk</span><small>포워딩 업무 도구</small></span></a>
-      <nav aria-label="주요 영역">
-        <a href="#search" class="active" data-icon="search">운임·항차 조회</a>
-        <a href="#results" data-icon="list">비교 결과</a>
+      <a class="brand" href="./" aria-label="갑코딩 FreightDesk 처음으로"><img src="./assets/gapcoding-logo.png" width="44" height="44" alt=""><span><small>갑코딩</small><strong>Freight<span class="brand-accent">Desk</span></strong></span></a>
+      <nav class="section-nav" aria-label="주요 영역">
+        <a href="#search" aria-current="location"><span class="nav-icon" data-icon="sliders"></span><span>비교 조건</span></a>
+        <a href="#assistant"><span class="nav-icon" data-icon="sparkles"></span><span>에이전트</span></a>
+        <a href="#results"><span class="nav-icon" data-icon="chart"></span><span>비교 결과</span></a>
       </nav>
       <button type="button" id="open-data" class="btn top-btn" data-icon="database">데이터 관리</button>
     </div>
   </header>
   <main class="wrap">
     <section class="hero" aria-labelledby="intro-title">
-      <div class="hero-copy"><p class="eyebrow"><span data-icon="ship"></span> 해상 수출 <span aria-hidden="true">/</span> FCL</p>
+      <div class="hero-copy"><p class="eyebrow"><span data-icon="container"></span> 해상 수출 FCL</p>
         <h1 id="intro-title">해상 운임·항차 비교</h1>
         <p>도착 마감에 맞는 항차를 찾고, 견적의 총액과 운송 일정을 한눈에 비교하세요.</p>
         <button type="button" class="source-badge" id="source-badge" data-icon="database">시연 데이터 사용 중</button>
       </div>
       <div class="hero-route" aria-label="현재 검색 항로">
-        <div><small>출발항</small><strong id="hero-origin-code">KRPUS</strong><span id="hero-origin">부산</span></div>
+        <div><small><span data-icon="anchor"></span> 출발항</small><strong id="hero-origin-code">KRPUS</strong><span id="hero-origin">부산</span></div>
         <div class="route-track" aria-hidden="true"><span></span><i data-icon="ship"></i><span></span></div>
-        <div><small>도착항</small><strong id="hero-dest-code">USLAX</strong><span id="hero-dest">로스앤젤레스</span></div>
+        <div><small><span data-icon="flag"></span> 도착항</small><strong id="hero-dest-code">USLAX</strong><span id="hero-dest">로스앤젤레스</span></div>
       </div>
     </section>
 
-    <div class="workspace" id="search">
-      <section class="panel search-panel" aria-labelledby="search-title">
+    <div class="workspace">
+      <section id="search" class="panel search-panel" aria-labelledby="search-title" tabindex="-1">
         <div class="panel-heading"><div class="section-icon" data-icon="sliders"></div><div><h2 id="search-title">비교 조건</h2><p>출항 가능일과 도착 마감일을 지정하세요.</p></div><button type="button" class="text-btn reset-btn" id="reset" data-icon="reset">초기화</button></div>
         <form id="search-form">
-          <div class="fields ports"><label for="origin">출발항<select id="origin" name="origin" required></select></label><span class="port-arrow" data-icon="arrow"></span><label for="destination">도착항<select id="destination" name="destination" required></select></label></div>
-          <div class="fields split"><label for="equipment">컨테이너<select id="equipment" name="equipment" required></select></label><label for="quantity">수량 <span>대</span><input type="number" id="quantity" name="quantity" min="1" max="999" required inputmode="numeric"></label></div>
-          <div class="fields split"><label for="departureFrom">출항 시작일<input type="date" id="departureFrom" name="departureFrom" required></label><label for="departureTo">출항 종료일<input type="date" id="departureTo" name="departureTo" required></label></div>
-          <div class="fields split"><label for="arriveBy">도착 마감일 <span>선택</span><input type="date" id="arriveBy" name="arriveBy"></label><label for="currency">비교 통화<select id="currency" name="currency" required></select></label></div>
-          <div class="form-bottom"><label class="check-label"><input type="checkbox" id="directOnly" name="directOnly"> 직항만</label><button class="btn primary" type="submit" data-icon="search">운임·항차 비교</button></div>
+          <div class="fields ports">
+            <label for="origin"><span class="field-label" data-icon="anchor">출발항</span><select id="origin" name="origin" required></select></label>
+            <span class="port-arrow" aria-hidden="true" data-icon="arrow"></span>
+            <label for="destination"><span class="field-label" data-icon="flag">도착항</span><select id="destination" name="destination" required></select></label>
+          </div>
+          <div class="fields split">
+            <label for="equipment"><span class="field-label" data-icon="container">컨테이너</span><select id="equipment" name="equipment" required></select></label>
+            <label for="quantity"><span class="field-label" data-icon="boxes">수량 <small>대</small></span><input type="number" id="quantity" name="quantity" min="1" max="999" required inputmode="numeric"></label>
+          </div>
+          <div class="fields split">
+            <label for="departureFrom"><span class="field-label" data-icon="calendar">출항 시작일</span><input type="date" id="departureFrom" name="departureFrom" required></label>
+            <label for="departureTo"><span class="field-label" data-icon="calendar">출항 종료일</span><input type="date" id="departureTo" name="departureTo" required></label>
+          </div>
+          <div class="fields split">
+            <label for="arriveBy"><span class="field-label" data-icon="timer">도착 마감일 <small>선택</small></span><input type="date" id="arriveBy" name="arriveBy"></label>
+            <label for="currency"><span class="field-label" data-icon="coins">비교 통화</span><select id="currency" name="currency" required></select></label>
+          </div>
+          <div class="form-bottom"><label class="check-label"><span class="field-label" data-icon="ship">직항만</span><input type="checkbox" id="directOnly" name="directOnly" role="switch"></label><button class="btn primary compare-submit" type="submit" data-icon="search">운임·항차 비교</button></div>
           <p class="form-info" id="as-of" data-icon="calendar"></p>
           <p id="form-error" class="error" role="alert" hidden></p>
         </form>
       </section>
-      <section class="panel assistant-panel" aria-labelledby="agent-title">
-        <div class="panel-heading"><div class="section-icon orange" data-icon="sparkles"></div><div><h2 id="agent-title">비교 에이전트</h2><p>자연어로 비교 조건을 바꿀 수 있습니다.</p></div><span id="agent-badge" class="pill mode">규칙 해석</span></div>
+      <section id="assistant" class="panel assistant-panel" aria-labelledby="agent-title" tabindex="-1">
+        <div class="panel-heading"><div class="section-icon violet" data-icon="sparkles"></div><div><h2 id="agent-title">비교 에이전트</h2><p>자연어로 비교 조건을 바꿀 수 있습니다.</p></div><span id="agent-badge" class="pill mode">규칙 해석</span></div>
         <form id="agent-form">
           <label class="sr-only" for="agent-input">비교 에이전트에 요청</label>
           <div class="ask-box"><textarea id="agent-input" rows="3" maxlength="300" placeholder="예: 부산에서 LA로 40HC 한 대, 총운임이 가장 낮은 항차 찾아줘" required></textarea><button type="submit" class="btn primary send" aria-label="요청 실행" data-icon="send"></button></div>
@@ -61,32 +76,33 @@
           <button type="button" data-command="전체 항차에서 총운임이 가장 낮은 편 보여줘" data-icon="coins">총운임 낮은 순</button>
         </div>
         <div class="agent-answer" id="agent-answer" aria-live="polite"><span data-icon="message"></span><p>현재 비교 조건을 이어서 사용할 수 있습니다. “직항만 보여줘”를 눌러 보세요.</p></div>
-        <details class="agent-steps" id="agent-steps" hidden><summary>조건 해석과 비교 과정</summary><ol id="trace"></ol></details>
-        <details class="model-settings"><summary><span data-icon="cpu"></span> 기기에서 실행하는 AI 모델 <span class="model-chevron" data-icon="chevron"></span></summary><div class="model-body"><p>기본 조회는 즉시 실행됩니다. 문장 해석을 넓히려면 기기에 모델을 내려받으세요.</p><button type="button" class="btn small" id="start-embed" data-icon="sparkles">문장 유사도 모델 · 약 113 MB</button><button type="button" class="btn small" id="start-llm" data-icon="cpu">LLM · WebGPU · 약 0.5 GB</button><p id="model-status" aria-live="polite"></p></div></details>
+        <details class="agent-steps" id="agent-steps" hidden><summary><span data-icon="list"></span> 조건 해석과 비교 과정 <span class="push" data-icon="chevron"></span></summary><ol id="trace"></ol></details>
+        <div class="carry"><h3><span data-icon="sliders"></span> 이어받는 조건</h3><ul id="agent-context"></ul></div>
+        <details class="model-settings"><summary><span data-icon="cpu"></span> 기기에서 실행하는 AI 모델 <span class="push" data-icon="chevron"></span></summary><div class="model-body"><p>기본 조회는 즉시 실행됩니다. 문장 해석을 넓히려면 기기에 모델을 내려받으세요.</p><div class="model-actions"><button type="button" class="btn small" id="start-embed" data-icon="sparkles">문장 유사도 · 약 113 MB</button><button type="button" class="btn small" id="start-llm" data-icon="cpu">LLM · WebGPU · 약 0.5 GB</button></div><p id="model-status" aria-live="polite"></p></div></details>
       </section>
     </div>
 
-    <section id="results" aria-labelledby="results-title">
-      <div class="result-heading"><div><h2 id="results-title">비교 결과 <span id="result-count" class="pill count" aria-live="polite"></span></h2><p id="result-caption"></p></div><button type="button" class="btn" id="export" data-icon="download">결과 CSV</button></div>
+    <section id="results" aria-labelledby="results-title" tabindex="-1">
+      <div class="result-heading"><div class="heading-group"><div class="section-icon" data-icon="chart"></div><div><h2 id="results-title">비교 결과 <span id="result-count" class="pill count" aria-live="polite"></span></h2><p id="result-caption"></p></div></div><button type="button" class="btn" id="export" data-icon="download">결과 CSV</button></div>
       <div id="recommendations" class="recommendations"></div>
       <div class="panel results-panel" id="table-panel">
-        <div class="table-tools"><div><h3>항차별 견적</h3><p id="table-note"></p></div><label class="sort-label"><span class="sr-only">결과 정렬</span><select id="sort"><option value="cost">총운임 낮은 순</option><option value="eta">도착 빠른 순</option><option value="etd">출항 빠른 순</option></select></label></div>
+        <div class="table-tools"><div><h3><span data-icon="list"></span> 항차별 견적</h3><p id="table-note"></p></div><label class="sort-label"><span class="sr-only">결과 정렬</span><span class="sort-icon" data-icon="sort"></span><select id="sort"><option value="cost">총운임 낮은 순</option><option value="eta">도착 빠른 순</option><option value="etd">출항 빠른 순</option></select></label></div>
         <div id="result-table"></div>
-        <div id="selection" class="selection" hidden><span id="selection-count"></span><button type="button" class="btn small" id="clear-selection">선택 해제</button><button type="button" class="btn primary small" id="open-compare" data-icon="columns" disabled>선택 항차 비교</button></div>
+        <div id="selection" class="selection" hidden><span id="selection-count"></span><button type="button" class="btn small" id="clear-selection" data-icon="close">선택 해제</button><button type="button" class="btn primary small" id="open-compare" data-icon="columns" disabled>선택 항차 비교</button></div>
       </div>
       <details class="panel exclusions" id="exclusions" hidden><summary><span data-icon="info"></span><strong>조건에서 제외된 항차</strong><span class="pill count" id="excluded-count"></span><span class="push" data-icon="chevron"></span></summary><div id="excluded-list"></div></details>
     </section>
     <footer class="footer"><span>FreightDesk · 해상 운임·항차 비교</span><div><span>ETD·ETA는 각 항만의 현지 날짜</span><a href="https://commons.wikimedia.org/wiki/File:Container_ship_NYK_Themis_at_the_Port_of_Los_Angeles.jpg" target="_blank" rel="noopener noreferrer">항만 사진 · Downtowngal</a></div></footer>
   </main>
 
-  <dialog id="data-dialog" aria-labelledby="data-title"><div class="modal-head"><div><h2 id="data-title">비교 데이터 관리</h2><p id="active-source"></p></div><button type="button" class="icon-btn" data-close aria-label="닫기" data-icon="close"></button></div><div class="modal-body">
+  <dialog id="data-dialog" aria-labelledby="data-title"><div class="modal-head"><div class="heading-group"><span class="section-icon" data-icon="database"></span><div><h2 id="data-title">비교 데이터 관리</h2><p id="active-source"></p></div></div><button type="button" class="icon-btn" data-close aria-label="닫기" data-icon="close"></button></div><div class="modal-body">
     <div class="local-note" data-icon="shield"><p>견적 CSV는 현재 브라우저에서만 읽습니다. 파일 내용은 서버로 전송하거나 새로고침 후 보관하지 않습니다.</p></div>
-    <div id="drop-zone" class="drop-zone"><span data-icon="upload"></span><strong>견적·항차 CSV 열기</strong><span>파일을 끌어놓거나 선택하세요.</span><button type="button" class="btn primary small" id="pick-file">CSV 선택</button><input type="file" id="csv-file" accept=".csv,text/csv" hidden></div>
+    <div id="drop-zone" class="drop-zone"><span data-icon="upload"></span><strong>견적·항차 CSV 열기</strong><span>파일을 끌어놓거나 선택하세요.</span><button type="button" class="btn primary small" id="pick-file" data-icon="file">CSV 선택</button><input type="file" id="csv-file" accept=".csv,text/csv" hidden></div>
     <p id="file-message" class="file-message" aria-live="polite"></p><div class="dialog-actions"><button type="button" class="btn" id="sample-download" data-icon="download">CSV 양식 다운로드</button><button type="button" class="text-btn" id="sample-reset" data-icon="reset">시연 데이터로 돌아가기</button></div>
-    <details class="data-fields"><summary>CSV 필수 항목과 금액 기준</summary><p>항로, 선사, 컨테이너 규격, ETD·ETA, 환적 횟수, 통화, 운임 범위, 견적 유효기간, 출처를 입력합니다. 금액에는 컨테이너 1대 기준 기본운임·할증료·항만비를 입력합니다. 비용이 없으면 0, 확인 중이면 빈칸을 사용하세요.</p><p>항만 코드는 UN/LOCODE 다섯 자리, 날짜는 YYYY-MM-DD를 사용합니다. 다운로드한 양식에 전체 열과 작성 예시가 있습니다.</p></details>
+    <details class="data-fields"><summary><span data-icon="info"></span> CSV 필수 항목과 금액 기준 <span class="push" data-icon="chevron"></span></summary><p>항로, 선사, 컨테이너 규격, ETD·ETA, 환적 횟수, 통화, 운임 범위, 견적 유효기간, 출처를 입력합니다. 금액에는 컨테이너 1대 기준 기본운임·할증료·항만비를 입력합니다. 비용이 없으면 0, 확인 중이면 빈칸을 사용하세요.</p><p>항만 코드는 UN/LOCODE 다섯 자리, 날짜는 YYYY-MM-DD를 사용합니다. 다운로드한 양식에 전체 열과 작성 예시가 있습니다.</p></details>
   </div></dialog>
-  <dialog id="detail-dialog" aria-labelledby="detail-title"><div class="modal-head"><div><h2 id="detail-title">견적 상세</h2><p id="detail-subtitle"></p></div><button type="button" class="icon-btn" data-close aria-label="닫기" data-icon="close"></button></div><div class="modal-body" id="detail-content"></div></dialog>
-  <dialog id="compare-dialog" aria-labelledby="compare-title"><div class="modal-head"><div><h2 id="compare-title">선택 항차 비교</h2><p>일정과 비용 차이를 나란히 확인하세요.</p></div><button type="button" class="icon-btn" data-close aria-label="닫기" data-icon="close"></button></div><div class="modal-body" id="compare-content"></div></dialog>
+  <dialog id="detail-dialog" aria-labelledby="detail-title"><div class="modal-head"><div class="heading-group"><span class="section-icon" data-icon="file"></span><div><h2 id="detail-title">견적 상세</h2><p id="detail-subtitle"></p></div></div><button type="button" class="icon-btn" data-close aria-label="닫기" data-icon="close"></button></div><div class="modal-body" id="detail-content"></div></dialog>
+  <dialog id="compare-dialog" aria-labelledby="compare-title"><div class="modal-head"><div class="heading-group"><span class="section-icon" data-icon="columns"></span><div><h2 id="compare-title">선택 항차 비교</h2><p>일정과 비용 차이를 나란히 확인하세요.</p></div></div><button type="button" class="icon-btn" data-close aria-label="닫기" data-icon="close"></button></div><div class="modal-body" id="compare-content"></div></dialog>
   <div id="toast" class="toast" role="status" hidden></div>
 </body>
 </html>

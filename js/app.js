@@ -6,6 +6,7 @@ import { compareCards, desc, esc, excludedList, icon, icons, iconText, quoteDeta
 const $ = id => document.getElementById(id);
 const form = $('search-form');
 const fields = form.elements;
+const narrowLayout = window.matchMedia('(max-width: 740px)');
 const fieldNames = ['origin', 'destination', 'equipment', 'quantity', 'departureFrom', 'departureTo', 'arriveBy', 'currency', 'directOnly'];
 const today = koreaToday();
 const demo = dataset(parseQuotes(sampleFile(today)), '시연용 가상 견적·항차', true);
@@ -15,6 +16,14 @@ let toastTimer;
 
 function options(key, values, format) {
   fields[key].replaceChildren(...Array.from(values, value => new Option(format(value), Array.isArray(value) ? value[0] : value)));
+}
+
+function updatePortOptions() {
+  for (const [key, ports] of [['origin', state.data.origins], ['destination', state.data.destinations]]) {
+    const selected = fields[key].value;
+    options(key, ports, ([code, name]) => narrowLayout.matches ? name : `${name} · ${code}`);
+    if (ports.has(selected)) fields[key].value = selected;
+  }
 }
 
 function defaults(data = state.data) {
@@ -31,6 +40,17 @@ function readForm() {
   return Object.fromEntries([...fieldNames.map(key => [key, key === 'directOnly' ? fields[key].checked : key === 'quantity' ? fields[key].valueAsNumber : fields[key].value]), ['sort', state.sort]]);
 }
 
+function updateAgentContext(spec) {
+  const conditions = [
+    ['anchor', `${spec.origin} → ${spec.destination}`],
+    ['container', `${spec.equipment}${spec.quantity > 0 ? ` × ${spec.quantity}대` : ''}`],
+    ['coins', spec.currency]
+  ];
+  if (spec.arriveBy) conditions.push(['flag', `${shortDay(spec.arriveBy)} 도착 마감`]);
+  if (spec.directOnly) conditions.push(['ship', '직항만']);
+  $('agent-context').innerHTML = conditions.map(([symbol, text]) => `<li>${icon(symbol)}${esc(text)}</li>`).join('');
+}
+
 function writeForm(spec) {
   for (const key of fieldNames) {
     if (key === 'directOnly') fields[key].checked = spec[key];
@@ -38,13 +58,13 @@ function writeForm(spec) {
   }
   state.sort = spec.sort;
   $('sort').value = spec.sort;
+  updateAgentContext(spec);
 }
 
 function setData(data) {
   state.version += 1;
   state.data = data;
-  options('origin', data.origins, ([code, name]) => `${name} · ${code}`);
-  options('destination', data.destinations, ([code, name]) => `${name} · ${code}`);
+  updatePortOptions();
   options('equipment', data.equipment, value => value);
   options('currency', data.currencies, value => value);
   writeForm(defaults(data));
@@ -73,8 +93,9 @@ function runForm() {
   const spec = readForm();
   const error = validate(spec, state.data, today);
   setFormError(error);
-  if (error) return;
+  if (error) return false;
   putResult(compareSailings(state.data, spec, today));
+  return true;
 }
 
 function putResult(result) {
@@ -105,8 +126,9 @@ function updateSelection() {
   $('open-compare').disabled = count < 2;
 }
 
-function setAnswer(message, steps = [], tail = '') {
-  $('agent-answer').innerHTML = `<span>${icon('message')}</span><div><p>${esc(message)}</p>${tail ? `<p><strong>${esc(tail)}</strong></p>` : ''}</div>`;
+function setAnswer(message, steps = [], tail = '', showResults = false) {
+  const resultLink = showResults ? `<a class="agent-results-link" href="#results">${icon('chart')}<span>결과 보기</span>${icon('right')}</a>` : '';
+  $('agent-answer').innerHTML = `<span class="answer-icon">${icon('message')}</span><div><p>${esc(message)}</p>${tail ? `<p><strong>${esc(tail)}</strong></p>` : ''}${resultLink}</div>`;
   $('agent-steps').hidden = !steps.length;
   $('agent-steps').open = false;
   $('trace').innerHTML = steps.map(step => `<li>${esc(step)}</li>`).join('');
@@ -132,7 +154,7 @@ async function runAgent(text) {
   const best = spec.sort === 'eta' ? result.eta : spec.sort === 'etd' ? sortQuotes(result.rows, 'etd')[0] : result.cost || result.eta;
   const line = best ? `${desc(best)} · ${shortDay(best.eta)} 도착${best.total == null ? ' · 금액 확인 필요' : ` · ${formatMoney(best.total, best.currency)}`}` : '';
   const message = result.rows.length ? `${spec.directOnly ? '직항 ' : ''}조건에 맞는 비교 결과 ${result.rows.length}건을 찾았습니다.` : '조건에 맞는 항차가 없습니다. 출항 기간·도착 마감일과 제외 사유를 확인해 보세요.';
-  setAnswer(message, steps, line);
+  setAnswer(message, steps, line, true);
 }
 
 function updateModels() {
@@ -205,9 +227,18 @@ function defaultControls() {
   icons();
   iconText($('as-of'), 'calendar', `견적 유효기간 확인 기준 ${today} · 한국 날짜`);
   setData(demo);
-  form.addEventListener('submit', event => { event.preventDefault(); setAnswer('비교 조건을 업데이트했습니다.'); runForm(); });
-  form.addEventListener('input', () => { state.version += 1; });
-  $('reset').addEventListener('click', () => { writeForm(defaults()); runForm(); setAnswer('비교 조건을 초기화했습니다.'); });
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    if (!runForm()) return;
+    setAnswer('비교 조건을 업데이트했습니다.');
+    if (narrowLayout.matches) {
+      if (window.location.hash === '#results') $('results').scrollIntoView();
+      else window.location.hash = 'results';
+      $('results').focus({ preventScroll: true });
+    }
+  });
+  form.addEventListener('input', () => { state.version += 1; updateAgentContext(readForm()); });
+  $('reset').addEventListener('click', () => { writeForm(defaults()); $('agent-input').value = ''; runForm(); setAnswer('비교 조건을 초기화했습니다.'); });
   $('agent-form').addEventListener('submit', async event => { event.preventDefault(); const text = $('agent-input').value.trim(); if (text) await runAgent(text); });
   $('agent-input').addEventListener('keydown', event => {
     if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); $('agent-form').requestSubmit(); }
@@ -228,7 +259,17 @@ function defaultControls() {
   $('sample-download').addEventListener('click', () => download('freight-quotes-template.csv', sampleFile(today)));
   $('sample-reset').addEventListener('click', () => { setData(demo); $('data-dialog').close(); toast('시연 데이터를 사용합니다.'); });
   $('export').addEventListener('click', exportResult);
-  for (const link of document.querySelectorAll('nav a')) link.addEventListener('click', () => { for (const other of document.querySelectorAll('nav a')) other.classList.toggle('active', other === link); });
+  const tabs = [...document.querySelectorAll('.section-nav a')];
+  const updateNavigation = () => {
+    const active = tabs.find(tab => tab.hash === window.location.hash) || tabs[0];
+    for (const tab of tabs) {
+      if (tab === active) tab.setAttribute('aria-current', 'location');
+      else tab.removeAttribute('aria-current');
+    }
+  };
+  updateNavigation();
+  window.addEventListener('hashchange', updateNavigation);
+  narrowLayout.addEventListener('change', updatePortOptions);
 }
 
 function resultControls() {
