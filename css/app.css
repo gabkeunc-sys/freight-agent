@@ -38,7 +38,7 @@ svg { width: 1.15em; height: 1.15em; flex: none; }
 .sr-only, .skip:not(:focus) { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .skip:focus { position: fixed; z-index: 10; top: 12px; left: 12px; padding: 12px; border-radius: 10px; background: #fff; }
 
-.topbar { background: #fff; border-bottom: 1px solid #e3eaf5; }
+.topbar { padding-top: env(safe-area-inset-top); background: #fff; border-bottom: 1px solid #e3eaf5; }
 .top-inner, .wrap { width: min(100%, 1352px); margin-inline: auto; padding-inline: 32px; }
 .top-inner { min-height: 76px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
 .brand { display: inline-flex; align-items: center; gap: 10px; min-height: var(--touch); text-decoration: none; }
@@ -426,7 +426,7 @@ dialog::backdrop { background: #1025469e; }
 }
 
 @media (max-width: 360px) {
-  .top-inner, .wrap { padding-inline: 9px; }
+  .top-inner, .wrap { padding-inline: max(9px, env(safe-area-inset-left)) max(9px, env(safe-area-inset-right)); }
   .hero { padding: 14px; }
   .search-panel, .assistant-panel { padding: 11px; }
   .fields.ports { grid-template-columns: minmax(0, 1fr) 13px minmax(0, 1fr); gap: 7px; }

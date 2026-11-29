@@ -1,7 +1,7 @@
 import { addDays, dataset, formatMoney, fromMinor, koreaToday, makeCsv, parseQuotes, sampleFile } from './data.js';
 import { Agent } from './agent/agent.js';
 import { compareSailings, sortQuotes, validate } from './agent/query.js';
-import { compareCards, desc, esc, excludedList, icon, icons, iconText, quoteDetail, recommendations, resultTable, shortDay } from './ui.js';
+import { compareCards, desc, esc, excludedList, icon, icons, iconText, quoteDetail, recommendations, resultTable, shortDay } from './ui.js?v=2';
 
 const $ = id => document.getElementById(id);
 const form = $('search-form');
