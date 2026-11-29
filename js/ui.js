@@ -1,0 +1,117 @@
+import { dayDiff, formatMoney } from './data.js';
+import { sortQuotes } from './agent/query.js';
+
+const drawings = {
+  ship: '<path d="M6 12V6h12v6M9 6V3h6v3M3 14l9-4 9 4-3 5H6l-3-5ZM3 22c3 0 4-2 6-2s2 2 3 2 2-2 3-2 3 2 6 2M12 11v6"/>',
+  search: '<circle cx="11" cy="11" r="6"/><path d="m20 20-4.3-4.3"/>',
+  list: '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',
+  database: '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/>',
+  sliders: '<path d="M4 7h7m4 0h5M4 17h4m4 0h8"/><circle cx="13" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
+  reset: '<path d="M3 11a9 9 0 1 1 2.6 7.6M3 4v7h7"/>',
+  arrow: '<path d="M4 12h15m-5-5 5 5-5 5"/>',
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4m8-4v4M3 10h18"/>',
+  sparkles: '<path d="M12 3 9.5 9.5 3 12l6.5 2.5L12 21l2.5-6.5L21 12l-6.5-2.5L12 3ZM19 3v4m-2-2h4M5 17v4m-2-2h4"/>',
+  send: '<path d="m21 3-7 18-3-8-8-3 18-7ZM21 3 11 13"/>',
+  timer: '<circle cx="12" cy="13" r="8"/><path d="M9 2h6m-3 7v5l3 2m4-11 2 2"/>',
+  coins: '<ellipse cx="10" cy="6" rx="7" ry="3"/><path d="M3 6v9c0 3 14 3 14 0V6M3 10c0 3 14 3 14 0m3 0c1 .6 1 1 1 2v6c0 2-4 3-8 3"/>',
+  message: '<path d="M21 11.5a7.5 7.5 0 0 1-7.5 7.5H4l1.8-3.2A7.5 7.5 0 1 1 21 11.5Z"/><path d="M9 11h.01m3 0h.01m3 0h.01"/>',
+  cpu: '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4m6-4v4M9 18v4m6-4v4M2 9h4m-4 6h4m12-6h4m-4 6h4m-11-4h2v2h-2z"/>',
+  chevron: '<path d="m6 9 6 6 6-6"/>',
+  right: '<path d="m9 6 6 6-6 6"/>',
+  download: '<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>',
+  upload: '<path d="M12 16V4m-5 5 5-5 5 5M4 16v4h16v-4"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>',
+  shield: '<path d="M12 22s7-3.3 7-10V5l-7-3-7 3v7c0 6.7 7 10 7 10Z"/><path d="m9 12 2 2 4-4"/>',
+  close: '<path d="m6 6 12 12M18 6 6 18"/>',
+  columns: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/>'
+};
+
+export function icon(name) {
+  return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.72" stroke-linecap="round" stroke-linejoin="round">${drawings[name] || ''}</svg>`;
+}
+
+export function icons(scope = document) {
+  for (const el of scope.querySelectorAll('[data-icon]')) el.insertAdjacentHTML('afterbegin', icon(el.dataset.icon));
+}
+
+// WMS grid.js에서 사용자 입력을 HTML에 넣기 전에 수행하는 이스케이프와 동일한 역할.
+export function esc(value) {
+  return String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+}
+
+export function iconText(element, symbol, text) {
+  element.innerHTML = icon(symbol);
+  element.append(document.createTextNode(text));
+}
+
+const shortDay = day => day ? `${Number(day.slice(5, 7))}.${Number(day.slice(8, 10))}` : '미확인';
+const journey = row => row.transshipments ? `환적 ${row.transshipments}회` : '직항';
+const money = row => row.total == null ? '금액 확인' : formatMoney(row.total, row.currency);
+const desc = row => [row.carrier, row.voyage || row.service || row.id].join(' · ');
+
+function rec({ kind, symbol, label, value, note, row }) {
+  return `<button type="button" class="rec ${kind}" ${row ? `data-rec="${esc(row.id)}"` : 'disabled'}><span class="rec-icon">${icon(symbol)}</span><span><span class="rec-label">${label}</span><strong>${esc(value)}</strong><small>${esc(note)}</small></span></button>`;
+}
+
+export function recommendations(result) {
+  const { cost, eta, direct, etaCostDifference, costLaterDays } = result;
+  const costNote = cost ? `${cost.carrier} · ${shortDay(cost.eta)} 도착` : '비교 가능한 금액 없음';
+  let etaNote = eta ? `${eta.carrier} · ${eta.days}일` : '조회 조건에 맞는 항차 없음';
+  if (etaCostDifference > 0 && costLaterDays > 0) etaNote = `${costLaterDays}일 먼저 · ${formatMoney(etaCostDifference, eta.currency)} 추가`;
+  return [
+    rec({ kind: 'cost', symbol: 'coins', label: '총운임 최저', value: cost ? money(cost) : '확인 필요', note: costNote, row: cost }),
+    rec({ kind: 'eta', symbol: 'timer', label: '가장 빠른 도착', value: eta ? `${shortDay(eta.eta)} 도착` : '해당 없음', note: etaNote, row: eta }),
+    rec({ kind: 'direct', symbol: 'ship', label: '추천 직항', value: direct ? (direct.total == null ? '일정 확인' : money(direct)) : '해당 없음', note: direct ? `${direct.carrier} · ${shortDay(direct.eta)} 도착` : '조건에 맞는 직항 없음', row: direct })
+  ].join('');
+}
+
+const label = text => `<span class="mobile-label" aria-hidden="true">${text}</span>`;
+
+export function resultTable(result, selected, sort) {
+  if (!result.rows.length) return `<div class="empty">${icon('search')}<strong>조건에 맞는 항차가 없습니다.</strong><span>${result.routeCount ? '출항 기간과 도착 마감일을 확인하거나 제외 사유를 열어 보세요.' : '선택한 항로·컨테이너 규격의 데이터가 없습니다.'}</span></div>`;
+  const rows = sortQuotes(result.rows, sort).map(row => {
+    const chosen = selected.has(row.id);
+    return `<tr data-row="${esc(row.id)}"${chosen ? ' class="chosen"' : ''}>
+      <td><input type="checkbox" class="pick" data-pick="${esc(row.id)}" aria-label="${esc(desc(row))} 비교에 추가" ${chosen ? 'checked' : ''}><span class="mobile-select" aria-hidden="true">비교 대상 선택</span></td>
+      <td class="carrier">${label('선사 · 항차')}<strong>${esc(row.carrier)}</strong><small>${esc([row.service, row.voyage || row.id].filter(Boolean).join(' · '))}</small></td>
+      <td>${label('출항 ETD')}<strong>${shortDay(row.etd)}</strong><small>반입 ${shortDay(row.cutoff)}</small></td>
+      <td>${label('도착 ETA')}<strong>${shortDay(row.eta)}</strong><small>운송 ${row.days}일</small></td>
+      <td>${label('운송 유형')}<span class="tag ${row.transshipments ? 'gray' : 'teal'}">${journey(row)}</span></td>
+      <td class="money">${label(`총운임 · ${result.spec.quantity}대`)}<span class="${row.total == null ? 'unpriced' : ''}">${money(row)}</span><small>${row.priceIssue || `1대 ${formatMoney(row.unit, row.currency)}`}</small></td>
+      <td class="detail-cell"><button type="button" class="detail-btn" data-detail="${esc(row.id)}">견적 근거 ${icon('right')}</button></td></tr>`;
+  }).join('');
+  return `<div class="table-shell"><table class="result-grid"><thead><tr><th scope="col"><span class="sr-only">비교 선택</span></th><th scope="col">선사 · 항차</th><th scope="col">출항 ETD</th><th scope="col">도착 ETA</th><th scope="col">운송 유형</th><th scope="col">총운임 · ${result.spec.quantity}대</th><th scope="col">상세</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+export function excludedList(excluded) {
+  const limit = 100;
+  return `<ul class="excluded-rows">${excluded.slice(0, limit).map(({ row, reasons }) => `<li><strong>${esc(desc(row))}</strong><span>${esc(reasons.join(' · '))}</span></li>`).join('')}</ul>${excluded.length > limit ? `<p class="extra">첫 ${limit}건을 표시합니다. 전체 제외 사유는 결과 CSV에 포함됩니다.</p>` : ''}`;
+}
+
+function block(label, value) { return `<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`; }
+
+export function quoteDetail(row, quantity) {
+  const route = `${row.origin_name} (${row.origin}) → ${row.destination_name} (${row.destination})`;
+  const scope = { port_to_port: '항만 간', base_only: '기본 운임만', unknown: '범위 미확인' }[row.scope];
+  return `<dl class="detail-grid">
+    ${block('항로', route)}${block('컨테이너 · 수량', `${row.equipment} · ${quantity}대`)}
+    ${block('출항 ETD · 현지', row.etd)}${block('도착 ETA · 현지', `${row.eta} · ${row.days}일`)}
+    ${block('반입 마감일', row.cutoff || '미확인')}${block('운송 유형', journey(row))}
+    ${block('견적 유효기간', row.valid_from ? `${row.valid_from} ~ ${row.valid_to}` : '미등록')}${block('비용 범위 · 통화', `${scope} · ${row.currency}`)}
+    </dl><h3>비용 내역 · 1대 기준</h3><dl class="costs">
+    ${block('기본운임', formatMoney(row.base, row.currency))}${block('할증료', formatMoney(row.surcharges, row.currency))}${block('항만비', formatMoney(row.port_fees, row.currency))}
+    <div class="total"><dt>${quantity}대 총운임</dt><dd>${esc(row.total == null ? row.priceIssue : money(row))}</dd></div></dl>
+    <p class="evidence">${icon('database')} 출처 · ${row.source_url ? `<a href="${esc(row.source_url)}" target="_blank" rel="noopener noreferrer">${esc(row.source)}</a>` : esc(row.source)}</p>`;
+}
+
+export function compareCards(rows) {
+  const fastest = sortQuotes(rows, 'eta')[0];
+  const cheapest = sortQuotes(rows.filter(row => row.total != null), 'cost')[0];
+  return `<div class="compare-grid">${rows.map(row => {
+    const days = dayDiff(fastest.eta, row.eta);
+    const delta = cheapest && row.total != null ? row.total - cheapest.total : null;
+    return `<article class="compare-item"><h3>${esc(row.carrier)}</h3><p>${esc(row.voyage || row.id)} · ${journey(row)}</p><p>출항 <strong>${row.etd}</strong></p><p>도착 <strong>${row.eta}</strong> ${days ? `· ${days}일 뒤` : '· 가장 빠름'}</p><p>총운임 <strong>${money(row)}</strong></p>${delta == null ? '' : `<p>${delta ? `최저 대비 +${formatMoney(delta, row.currency)}` : '선택 항차 중 최저가'}</p>`}</article>`;
+  }).join('')}</div>`;
+}
+
+export { desc, shortDay };
