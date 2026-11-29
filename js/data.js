@@ -59,7 +59,7 @@ export function fromMinor(amount, code) {
 }
 
 export function formatMoney(amount, code) {
-  if (amount == null) return '금액 확인 필요';
+  if (amount == null) return '미입력';
   return currencyFormat(code).format(fromMinor(amount, code));
 }
 
@@ -171,7 +171,6 @@ export function sampleFile(today) {
     { id: 'FD-105', carrier: 'Hansea Lines', service: 'KP5', voyage: 'HS521E', etd: d(12), eta: d(28), cutoff: d(10), transshipments: 0, base: 2045, surcharges: 235, port_fees: 140 },
     { id: 'FD-106', carrier: 'Pacific Gate', service: 'TP2', voyage: 'PG119E', etd: d(14), eta: d(34), cutoff: d(12), transshipments: 1, base: 1630, surcharges: 240, port_fees: 140 },
     { id: 'FD-107', carrier: 'Blue Meridian', service: 'PA4', voyage: 'BM329E', etd: d(12), eta: d(27), cutoff: d(10), transshipments: 0, base: 1560, surcharges: 220, port_fees: 140, valid_from: d(-8), valid_to: d(-1) },
-    { id: 'FD-108', carrier: 'Northstar Ocean', service: 'PN2', voyage: 'NO209E', etd: d(8), eta: d(22), cutoff: d(6), transshipments: 0, base: 1770, surcharges: '', port_fees: 150 },
     { id: 'FD-109', carrier: 'Hansea Lines', service: 'IN2', voyage: 'HS201E', origin: 'KRINC', etd: d(8), eta: d(27), cutoff: d(6), transshipments: 1, base: 1890, surcharges: 260, port_fees: 150 },
     { id: 'FD-110', carrier: 'Pacific Gate', service: 'TPX', voyage: 'PG120E', destination: 'USLGB', etd: d(6), eta: d(21), cutoff: d(4), transshipments: 0, base: 2150, surcharges: 235, port_fees: 140 },
     { id: 'FD-111', carrier: 'Blue Meridian', service: 'PA5', voyage: 'BM347E', equipment: '20GP', etd: d(8), eta: d(22), cutoff: d(6), transshipments: 0, base: 1210, surcharges: 165, port_fees: 110 },

@@ -1,4 +1,4 @@
-import { addDays, dayDiff, formatMoney } from './data.js';
+import { addDays, dayDiff, formatMoney } from './data.js?v=6';
 import { sortQuotes } from './agent/query.js';
 
 const drawings = {
@@ -53,7 +53,7 @@ export function iconText(element, symbol, text) {
 
 const shortDay = day => day ? `${Number(day.slice(5, 7))}.${Number(day.slice(8, 10))}` : '미확인';
 const journey = row => row.transshipments ? `환적 ${row.transshipments}회` : '직항';
-const money = row => row.total == null ? '금액 확인' : formatMoney(row.total, row.currency);
+const money = row => row.total == null ? '총운임 미산출' : formatMoney(row.total, row.currency);
 const desc = row => [row.carrier, row.voyage || row.service || row.id].join(' · ');
 
 function rec({ kind, symbol, label, value, note }) {
@@ -62,13 +62,13 @@ function rec({ kind, symbol, label, value, note }) {
 
 export function recommendations(result) {
   const { cost, eta, direct, etaCostDifference, costLaterDays } = result;
-  const costNote = cost ? `${cost.carrier} · ${shortDay(cost.eta)} 도착` : '비교 가능한 금액 없음';
+  const costNote = cost ? `${cost.carrier} · ${shortDay(cost.eta)} 도착` : '비교 가능한 총운임 없음';
   let etaNote = eta ? `${eta.carrier} · ${eta.days}일` : '조회 조건에 맞는 항차 없음';
   if (etaCostDifference > 0 && costLaterDays > 0) etaNote = `${costLaterDays}일 먼저 · ${formatMoney(etaCostDifference, eta.currency)} 추가`;
   return [
-    rec({ kind: 'cost', symbol: 'coins', label: '총운임 최저', value: cost ? money(cost) : '확인 필요', note: costNote }),
+    rec({ kind: 'cost', symbol: 'coins', label: '총운임 최저', value: cost ? money(cost) : '—', note: costNote }),
     rec({ kind: 'eta', symbol: 'timer', label: '가장 빠른 도착', value: eta ? `${shortDay(eta.eta)} 도착` : '해당 없음', note: etaNote }),
-    rec({ kind: 'direct', symbol: 'ship', label: '추천 직항', value: direct ? (direct.total == null ? '일정 확인' : money(direct)) : '해당 없음', note: direct ? `${direct.carrier} · ${shortDay(direct.eta)} 도착` : '조건에 맞는 직항 없음' })
+    rec({ kind: 'direct', symbol: 'ship', label: '추천 직항', value: direct ? (direct.total == null ? `${shortDay(direct.eta)} 도착` : money(direct)) : '해당 없음', note: direct ? `${direct.carrier} · ${direct.priceIssue || `${shortDay(direct.eta)} 도착`}` : '조건에 맞는 직항 없음' })
   ].join('');
 }
 
@@ -86,8 +86,9 @@ export function tradeoffChart(result) {
   const y = total => span ? 7 + 86 * (total - smallest) / span : 50;
   const data = new Set([chronological[0], chronological.at(-1), byCost.at(-1), ...byCost.slice(0, 77)]);
   const points = [...data].map(row => {
-    const text = `${desc(row)} · ${row.eta} 도착 · ${money(row)} · ${journey(row)}`;
-    return `<i class="plot-point ${row.transshipments ? 'via' : 'direct'}" style="left:${x(row.eta).toFixed(2)}%; bottom:${y(row.total).toFixed(2)}%" title="${esc(text)}"></i>`;
+    const markers = [row.id === result.cost?.id ? 'lowest' : '', row.id === result.eta?.id ? 'fastest' : ''].filter(Boolean);
+    const text = `${desc(row)} · ${row.eta} 도착 · ${money(row)} · ${journey(row)}${markers.length ? ` · ${markers.map(marker => marker === 'lowest' ? '최저 운임' : '가장 빠른 도착').join('·')}` : ''}`;
+    return `<i class="plot-point ${row.transshipments ? 'via' : 'direct'} ${markers.join(' ')}" style="left:${x(row.eta).toFixed(2)}%; bottom:${y(row.total).toFixed(2)}%" title="${esc(text)}"></i>`;
   }).join('');
   const moneyTicks = span ? [largest, smallest + Math.round(span / 2), smallest] : [smallest];
   const dateTicks = days > 1 ? [earliest, addDays(earliest, Math.round(days / 2)), latest] : [...new Set([earliest, latest])];
@@ -96,7 +97,7 @@ export function tradeoffChart(result) {
     <div class="plot-y" aria-hidden="true">${moneyTicks.map(value => `<span style="bottom:${y(value).toFixed(2)}%">${esc(formatMoney(value, currency))}</span>`).join('')}</div>
     <div class="plot-area" aria-hidden="true">${points}</div>
     <div class="plot-x" aria-hidden="true">${dateTicks.map(date => `<span style="left:${x(date).toFixed(2)}%">${shortDay(date)}</span>`).join('')}</div>
-  </div><div class="plot-legend"><span><i class="direct"></i>직항</span><span><i class="via"></i>환적</span><span>${data.size === rated.length ? `${data.size}건` : `${rated.length}건 중 ${data.size}건`}</span></div>`;
+  </div><div class="plot-legend"><span><i class="direct"></i>직항</span><span><i class="via"></i>환적</span><span><i class="lowest"></i>최저 운임</span>${result.eta?.total != null ? '<span><i class="fastest"></i>빠른 도착</span>' : ''}<span class="plot-count">${data.size === rated.length ? `${data.size}건` : `${rated.length}건 중 ${data.size}건`}</span></div>`;
 }
 
 const label = (text, symbol) => `<span class="mobile-label" aria-hidden="true">${icon(symbol)}${text}</span>`;
@@ -138,14 +139,20 @@ export function quoteDetail(row, quantity) {
     <p class="evidence">${icon('database')} 출처 · ${row.source_url ? `<a href="${esc(row.source_url)}" target="_blank" rel="noopener noreferrer">${esc(row.source)}</a>` : esc(row.source)}</p>`;
 }
 
-export function compareCards(rows) {
+export function compareTable(rows) {
   const fastest = sortQuotes(rows, 'eta')[0];
   const cheapest = sortQuotes(rows.filter(row => row.total != null), 'cost')[0];
-  return `<div class="compare-grid">${rows.map(row => {
-    const days = dayDiff(fastest.eta, row.eta);
-    const delta = cheapest && row.total != null ? row.total - cheapest.total : null;
-    return `<article class="compare-item"><h3>${icon('ship')}${esc(row.carrier)}</h3><p>${esc(row.voyage || row.id)} · ${journey(row)}</p><p>출항 <strong>${row.etd}</strong></p><p>도착 <strong>${row.eta}</strong> ${days ? `· ${days}일 뒤` : '· 가장 빠름'}</p><p>총운임 <strong>${money(row)}</strong></p>${delta == null ? '' : `<p>${delta ? `최저 대비 +${formatMoney(delta, row.currency)}` : '선택 항차 중 최저가'}</p>`}</article>`;
-  }).join('')}</div>`;
+  const data = [
+    ['총운임', row => [money(row), row.priceIssue]],
+    ['운임 차이', row => row.total == null ? ['—'] : row.total === cheapest.total ? ['선택 항차 중 최저'] : [`+${formatMoney(row.total - cheapest.total, row.currency)}`]],
+    ['도착 ETA', row => [row.eta, row.eta === fastest.eta ? '가장 빠른 도착' : `${dayDiff(fastest.eta, row.eta)}일 늦음`]],
+    ['출항 ETD', row => [row.etd]],
+    ['운송 유형', row => [journey(row)]]
+  ];
+  return `<div class="compare-scroll" tabindex="0" role="region" aria-label="선택 항차 비교 표"><table class="compare-table" data-count="${rows.length}"><thead><tr><th scope="col">항목</th>${rows.map(row => `<th scope="col">${esc(row.carrier)}<small>${esc(row.voyage || row.id)}</small></th>`).join('')}</tr></thead><tbody>${data.map(([name, values]) => `<tr><th scope="row">${name}</th>${rows.map(row => {
+    const [main, note] = values(row);
+    return `<td><strong>${esc(main)}</strong>${note ? `<small>${esc(note)}</small>` : ''}</td>`;
+  }).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 
 export { desc, shortDay };

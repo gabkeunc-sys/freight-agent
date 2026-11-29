@@ -1,10 +1,12 @@
-import { addDays, dataset, DEMO_ROUTES, demoRoute, formatMoney, fromMinor, koreaToday, makeCsv, parseQuotes, sampleFile } from './data.js?v=5';
-import { Agent, intentLabels } from './agent/agent.js?v=4';
-import { compareSailings, sortQuotes, validate } from './agent/query.js?v=3';
-import { compareCards, desc, esc, excludedList, icon, icons, iconText, quoteDetail, recommendations, resultTable, shortDay, tradeoffChart } from './ui.js?v=5';
+import { addDays, dataset, DEMO_ROUTES, demoRoute, formatMoney, fromMinor, koreaToday, makeCsv, parseQuotes, sampleFile } from './data.js?v=6';
+import { Agent, intentLabels } from './agent/agent.js?v=6';
+import { compareSailings, sortQuotes, validate } from './agent/query.js?v=6';
+import { compareTable, desc, esc, excludedList, icon, icons, iconText, quoteDetail, recommendations, resultTable, shortDay, tradeoffChart } from './ui.js?v=6';
+import { mountRouteMap } from './route-map.js';
 
 const $ = id => document.getElementById(id);
 const form = $('search-form');
+const drawRouteMap = mountRouteMap($('route-map'));
 const fields = form.elements;
 const narrowLayout = window.matchMedia('(max-width: 740px)');
 const fieldNames = ['origin', 'destination', 'equipment', 'quantity', 'departureFrom', 'departureTo', 'arriveBy', 'currency', 'directOnly'];
@@ -107,6 +109,9 @@ function updateRoute(spec) {
     $(`hero-${side}-code`).textContent = spec[key];
     $(`hero-${side}`).textContent = ports.get(spec[key]);
   }
+  const canvas = $('route-map');
+  canvas.setAttribute('aria-label', `${state.data.origins.get(spec.origin)} → ${state.data.destinations.get(spec.destination)} 항만 위치`);
+  drawRouteMap(spec.origin, spec.destination);
 }
 
 function setFormError(message) {
@@ -149,6 +154,7 @@ function renderTable() {
 function updateSelection() {
   const count = state.selected.size;
   $('selection').hidden = !count;
+  document.body.classList.toggle('has-selection', count > 0);
   $('selection-count').textContent = `${count}개 선택 · 최대 3개`;
   $('open-compare').disabled = count < 2;
 }
@@ -197,7 +203,7 @@ async function runAgent(text, forcedIntent) {
   putResult(outcome.result);
   const { result, spec, steps } = outcome;
   const best = spec.sort === 'eta' ? result.eta : spec.sort === 'etd' ? sortQuotes(result.rows, 'etd')[0] : result.cost || result.eta;
-  const line = best ? `${desc(best)} · ${shortDay(best.eta)} 도착${best.total == null ? ' · 금액 확인 필요' : ` · ${formatMoney(best.total, best.currency)}`}` : '';
+  const line = best ? `${desc(best)} · ${shortDay(best.eta)} 도착 · ${best.total == null ? best.priceIssue : formatMoney(best.total, best.currency)}` : '';
   const message = result.rows.length ? `${spec.directOnly ? '직항 ' : ''}조건에 맞는 비교 결과 ${result.rows.length}건을 찾았습니다.` : '조건에 맞는 항차가 없습니다. 출항 기간·도착 마감일과 제외 사유를 확인해 보세요.';
   if (kind) { await completeOutput(kind, version, steps); return; }
   setAnswer(message, steps, line, true);
@@ -427,7 +433,7 @@ function resultControls() {
   $('open-compare').addEventListener('click', () => {
     const rows = state.result.rows.filter(row => state.selected.has(row.id));
     if (rows.length < 2) return;
-    $('compare-content').innerHTML = compareCards(rows);
+    $('compare-content').innerHTML = compareTable(rows);
     $('compare-dialog').showModal();
   });
 }

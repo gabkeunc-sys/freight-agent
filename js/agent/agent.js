@@ -1,4 +1,4 @@
-import { compareSailings, SORTS, validate } from './query.js?v=3';
+import { compareSailings, SORTS, validate } from './query.js?v=6';
 import { FOLLOW_RE, hints, merge } from './rules.js?v=4';
 import { IntentRanker } from '../nl/nl.js?v=4';
 

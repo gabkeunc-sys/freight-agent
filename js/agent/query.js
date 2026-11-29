@@ -1,4 +1,4 @@
-import { dayDiff, isDate } from '../data.js';
+import { dayDiff, isDate } from '../data.js?v=6';
 
 export const SORTS = { cost: '총운임 낮은 순', eta: '도착 빠른 순', etd: '출항 빠른 순' };
 
@@ -39,9 +39,11 @@ function exclusionReasons(row, spec, today) {
 
 function priceReason(row) {
   if (!row.valid_from) return '견적 미등록';
-  if (row.scope !== 'port_to_port') return '비용 범위 확인 필요';
-  if ([row.base, row.surcharges, row.port_fees].some(amount => amount == null)) return '누락 비용 있음';
-  return '';
+  if (row.scope === 'base_only') return '기본운임만 등록';
+  if (row.scope !== 'port_to_port') return '비용 범위 미등록';
+  const missing = [['base', '기본운임'], ['surcharges', '할증료'], ['port_fees', '항만비']]
+    .filter(([key]) => row[key] == null).map(([, name]) => name);
+  return missing.length ? `${missing.join('·')} 미입력` : '';
 }
 
 export function compareSailings(data, spec, today) {

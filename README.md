@@ -2,6 +2,8 @@
 
 포워더가 항만 간 해상 FCL 견적과 일정을 비교하는 웹 도구입니다.
 
+항로 지도는 두 항만의 위치를 표시합니다. 해안선은 [Natural Earth 1:110m Land](https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_110m_land.geojson)를 축약해 사용합니다.
+
 ## 운임·항차 조회
 
 1. 출발항·도착항, 컨테이너 규격, 수량, 출항 기간과 도착 마감을 입력한 뒤 조회합니다.

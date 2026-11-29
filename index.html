@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#20303a">
   <meta name="description" content="해상 FCL 견적과 출항 일정을 조건별로 비교하는 포워딩 실무 도구">
   <title>Freight Desk · 해상 운임·항차 비교</title>
-  <link rel="stylesheet" href="./css/app.css?v=5">
+  <link rel="stylesheet" href="./css/app.css?v=6">
   <link rel="icon" href="./assets/gapcoding-logo.png" type="image/png">
   <link rel="apple-touch-icon" href="./assets/gapcoding-logo.png">
-  <script type="module" src="./js/app.js?v=5"></script>
+  <script type="module" src="./js/app.js?v=6"></script>
 </head>
 <body>
   <a class="skip" href="#search">비교 조건으로 이동</a>
@@ -37,6 +37,10 @@
           <div><span id="hero-dest">로스앤젤레스</span><strong id="hero-dest-code">USLAX</strong></div>
         </div>
       </div>
+      <figure class="route-figure">
+        <canvas id="route-map" role="img" aria-label="출발항과 도착항 위치"></canvas>
+        <figcaption><span><i></i>출발항</span><span><i></i>도착항</span></figcaption>
+      </figure>
     </section>
 
     <div class="workspace">
@@ -82,11 +86,11 @@
 
     <section id="results" aria-labelledby="results-title" tabindex="-1">
       <div class="result-heading"><div class="heading-group"><div class="section-icon" data-icon="chart"></div><div><h2 id="results-title">비교 결과 <span id="result-count" class="pill count" aria-live="polite"></span></h2><p id="result-caption"></p></div></div><button type="button" class="btn" id="export" data-icon="download">결과 CSV</button></div>
-      <div class="decision-workspace"><div id="recommendations" class="recommendations" aria-label="주요 비교 지표"></div><section id="tradeoff" class="tradeoff" aria-labelledby="tradeoff-title"><h3 id="tradeoff-title">총운임과 도착일</h3><div id="tradeoff-chart"></div></section></div>
+      <div class="decision-workspace"><div id="recommendations" class="recommendations" aria-label="주요 비교 지표"></div><section id="tradeoff" class="tradeoff" aria-labelledby="tradeoff-title"><h3 id="tradeoff-title"><span data-icon="chart"></span> 총운임과 도착일</h3><div id="tradeoff-chart"></div></section></div>
       <div class="panel results-panel" id="table-panel">
         <div class="table-tools"><div><h3><span data-icon="list"></span> 항차별 견적</h3><p id="table-note"></p></div><label class="sort-label"><span class="sr-only">결과 정렬</span><span class="sort-icon" data-icon="sort"></span><select id="sort"><option value="cost">총운임 낮은 순</option><option value="eta">도착 빠른 순</option><option value="etd">출항 빠른 순</option></select></label></div>
         <div id="result-table"></div>
-        <div id="selection" class="selection" hidden><span id="selection-count"></span><button type="button" class="btn small" id="clear-selection" data-icon="close">선택 해제</button><button type="button" class="btn primary small" id="open-compare" data-icon="columns" disabled>선택 항차 비교</button></div>
+        <div id="selection" class="selection" hidden><span id="selection-count" aria-live="polite"></span><button type="button" class="btn small" id="clear-selection" aria-label="선택 해제" data-icon="close">선택 해제</button><button type="button" class="btn primary small" id="open-compare" data-icon="columns" disabled>선택 항차 비교</button></div>
       </div>
       <details class="panel exclusions" id="exclusions" hidden><summary><span data-icon="info"></span><strong>조건에서 제외된 항차</strong><span class="pill count" id="excluded-count"></span><span class="push" data-icon="chevron"></span></summary><div id="excluded-list"></div></details>
     </section>
